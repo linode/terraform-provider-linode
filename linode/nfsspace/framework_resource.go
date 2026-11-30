@@ -191,12 +191,12 @@ func (r *Resource) Update(
 		updateOpts.Label = plan.Label.ValueStringPointer()
 	}
 
-	if !state.Description.Equal(plan.Description) {
+	if !plan.Description.IsUnknown() && !state.Description.Equal(plan.Description) {
 		shouldUpdate = true
 		updateOpts.Description = plan.Description.ValueStringPointer()
 	}
 
-	if !state.Tags.Equal(plan.Tags) {
+	if !plan.Tags.IsUnknown() && !state.Tags.Equal(plan.Tags) {
 		shouldUpdate = true
 		var tags []string
 		resp.Diagnostics.Append(plan.Tags.ElementsAs(ctx, &tags, false)...)
