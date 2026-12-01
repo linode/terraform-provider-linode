@@ -33,7 +33,7 @@ func (m *BaseModel) Flatten(
 
 	m.ID = helper.KeepOrUpdateString(m.ID, strconv.Itoa(space.ID), preserveKnown)
 	m.Label = helper.KeepOrUpdateString(m.Label, space.Label, preserveKnown)
-	m.Description = helper.KeepOrUpdateStringPointer(m.Description, space.Description, preserveKnown)
+	m.Description = helper.KeepOrUpdateString(m.Description, helper.StringValue(space.Description), preserveKnown)
 	m.Status = helper.KeepOrUpdateString(m.Status, string(space.Status), preserveKnown)
 	m.MaxCapacityBytes = helper.KeepOrUpdateInt64(m.MaxCapacityBytes, space.MaxCapacityBytes, preserveKnown)
 	m.UsedCapacityBytes = helper.KeepOrUpdateInt64(m.UsedCapacityBytes, space.UsedCapacityBytes, preserveKnown)

@@ -5,8 +5,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
 var frameworkResourceSchema = schema.Schema{
@@ -27,6 +29,7 @@ var frameworkResourceSchema = schema.Schema{
 			Description: "An optional free-text description of this NFS Space.",
 			Optional:    true,
 			Computed:    true,
+			Default:     stringdefault.StaticString(""),
 		},
 		"status": schema.StringAttribute{
 			Description: "The current lifecycle status of the NFS Space.",
@@ -66,6 +69,7 @@ var frameworkResourceSchema = schema.Schema{
 			Optional:    true,
 			Computed:    true,
 			ElementType: types.StringType,
+			Default:     helper.EmptySetDefault(types.StringType),
 		},
 	},
 }

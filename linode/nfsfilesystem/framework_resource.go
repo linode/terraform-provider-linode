@@ -234,7 +234,7 @@ func (r *Resource) Update(
 		updateOpts.MaxFileCount = new(plan.MaxFileCount.ValueInt64Pointer())
 	}
 
-	if !plan.Tags.IsUnknown() && !state.Tags.Equal(plan.Tags) {
+	if !state.Tags.Equal(plan.Tags) {
 		shouldUpdate = true
 		var tags []string
 		resp.Diagnostics.Append(plan.Tags.ElementsAs(ctx, &tags, false)...)
@@ -256,7 +256,7 @@ func (r *Resource) Update(
 			)
 			return
 		}
-		resp.Diagnostics.Append(plan.Flatten(ctx, fs, false)...)
+		resp.Diagnostics.Append(plan.Flatten(ctx, fs, true)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}

@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
 var resourceStatsAttribute = schema.SingleNestedAttribute{
@@ -148,6 +149,7 @@ var frameworkResourceSchema = schema.Schema{
 			Optional:    true,
 			Computed:    true,
 			ElementType: types.StringType,
+			Default:     helper.EmptySetDefault(types.StringType),
 		},
 		"stats": resourceStatsAttribute,
 	},
