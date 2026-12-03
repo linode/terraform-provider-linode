@@ -9,7 +9,10 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/linode/linodego/v2"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
@@ -81,6 +84,20 @@ func TestAccResourceUser_updates(t *testing.T) {
 func TestAccResourceUser_grants(t *testing.T) {
 	t.Parallel()
 
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes).
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		WithSiteType("core").
+		Random()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	username := acctest.RandomWithPrefix("tf-test")
 	instance := acctest.RandomWithPrefix("tf-test")
 
@@ -110,7 +127,7 @@ func TestAccResourceUser_grants(t *testing.T) {
 				),
 			},
 			{
-				Config: tmpl.GrantsUpdate(t, username, email, instance),
+				Config: tmpl.GrantsUpdate(t, username, email, instance, region),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testUserResName, "global_grants.0.account_access", "read_only"),
 					resource.TestCheckResourceAttr(testUserResName, "global_grants.0.add_domains", "false"),
@@ -133,6 +150,103 @@ func TestAccResourceUser_grants(t *testing.T) {
 	})
 }
 
+func TestAccResourceUser_grantsRevocation(t *testing.T) {
+	t.Parallel()
+
+	username := acctest.RandomWithPrefix("tf-test")
+	email := username + "@example.com"
+	firstDomain := acctest.RandomWithPrefix("tf-test") + ".example"
+	secondDomain := acctest.RandomWithPrefix("tf-test") + ".example"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             checkUserDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: tmpl.GrantsRevocation(t, username, email, firstDomain, secondDomain),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("domain_grant"),
+						knownvalue.SetExact([]knownvalue.Check{
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{
+								"permissions": knownvalue.StringExact("read_write"),
+							}),
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{
+								"permissions": knownvalue.StringExact("read_only"),
+							}),
+						}),
+					),
+				},
+			},
+			{
+				Config: tmpl.GrantsRevocationPartial(t, username, email, firstDomain, secondDomain),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("domain_grant"),
+						knownvalue.SetExact([]knownvalue.Check{
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{
+								"permissions": knownvalue.StringExact("read_only"),
+							}),
+						}),
+					),
+				},
+			},
+			{
+				Config: tmpl.GrantsRevocationFull(t, username, email, firstDomain, secondDomain),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("domain_grant"),
+						knownvalue.SetSizeExact(0),
+					),
+				},
+			},
+		},
+	})
+}
+
+func TestAccResourceUser_grantsRevocationUnrestrictedUser(t *testing.T) {
+	t.Parallel()
+
+	username := acctest.RandomWithPrefix("tf-test")
+	email := username + "@example.com"
+	firstDomain := acctest.RandomWithPrefix("tf-test") + ".example"
+	secondDomain := acctest.RandomWithPrefix("tf-test") + ".example"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             checkUserDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: tmpl.GrantsRevocation(t, username, email, firstDomain, secondDomain),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("restricted"),
+						knownvalue.Bool(true),
+					),
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("domain_grant"),
+						knownvalue.SetExact([]knownvalue.Check{
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{
+								"permissions": knownvalue.StringExact("read_write"),
+							}),
+							knownvalue.ObjectPartial(map[string]knownvalue.Check{
+								"permissions": knownvalue.StringExact("read_only"),
+							}),
+						}),
+					),
+				},
+			},
+			{
+				Config: tmpl.GrantsRevocationUnrestrictedUser(t, username, email),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("restricted"),
+						knownvalue.Bool(false),
+					),
+					statecheck.ExpectKnownValue(testUserResName, tfjsonpath.New("domain_grant"),
+						knownvalue.SetSizeExact(0),
+					),
+				},
+			},
+		},
+	})
+}
 func checkUserDestroy(s *terraform.State) error {
 	client := acceptance.TestAccSDKv2Provider.Meta().(*helper.ProviderMeta).Client
 	for _, rs := range s.RootModule().Resources {
