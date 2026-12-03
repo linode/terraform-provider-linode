@@ -33,6 +33,15 @@ func Basic(
 		})
 }
 
+func IDsOnly(t testing.TB, label, region string, maxCapacityBytes int64) string {
+	return acceptance.ExecuteTemplate(t,
+		"nfs_filesystem_access_policy_ids_only", TemplateData{
+			Label:            label,
+			Region:           region,
+			MaxCapacityBytes: maxCapacityBytes,
+		})
+}
+
 func DataUnconfigured(t testing.TB, label, region string, maxCapacityBytes int64) string {
 	return acceptance.ExecuteTemplate(t,
 		"nfs_filesystem_access_policy_data_unconfigured", TemplateData{
