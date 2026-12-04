@@ -3,6 +3,7 @@
 package linodeinterface_test
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"testing"
@@ -12,7 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	linodeinstancetmpl "github.com/linode/terraform-provider-linode/v4/linode/acceptance/tmpl"
 	"github.com/linode/terraform-provider-linode/v4/linode/linodeinterface/tmpl"
@@ -48,12 +49,19 @@ func TestAccDataSourceLinodeInterface_vpc_natgateway(t *testing.T) {
 	label := acctest.RandomWithPrefix("tf-test")
 	dataSourceName := "data.linode_interface.test"
 
-	natGatewayRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{
-		linodego.CapabilityLinodes,
-		linodego.CapabilityLinodeInterfaces,
-		linodego.CapabilityVPCs,
-		linodego.CapabilityNATGateway,
-	}, "core")
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	natGatewayRegion, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityLinodes,
+			linodego.CapabilityLinodeInterfaces,
+			linodego.CapabilityVPCs,
+			linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		WithLinodePlans(context.Background(), "g6-nanode-1").
+		Random()
 	if err != nil {
 		log.Fatal(fmt.Errorf("Error getting region: %s", err))
 	}

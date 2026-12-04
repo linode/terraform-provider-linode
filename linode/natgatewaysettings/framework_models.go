@@ -2,7 +2,7 @@ package natgatewaysettings
 
 import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 // DataSourceModel describes the Terraform data source model for NAT Gateway settings.

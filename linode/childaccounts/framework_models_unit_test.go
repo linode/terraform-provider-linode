@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 func TestParseAccounts(t *testing.T) {

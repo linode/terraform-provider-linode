@@ -3,6 +3,7 @@
 package firewalldevice_test
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strconv"
@@ -11,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	acceptanceTmpl "github.com/linode/terraform-provider-linode/v4/linode/acceptance/tmpl"
 	"github.com/linode/terraform-provider-linode/v4/linode/firewalldevice/tmpl"
@@ -20,7 +21,15 @@ import (
 var testRegion string
 
 func init() {
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityCloudFirewall, linodego.CapabilityNodeBalancers}, "core")
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		log.Fatal(err)
+	}
+	region, err := acceptance.NewRegionSelector(context.Background(), client).
+		WithCapabilities(linodego.CapabilityCloudFirewall, linodego.CapabilityNodeBalancers).
+		WithSiteType("core").
+		AvailableForAccount(context.Background(), linodego.CapabilityNodeBalancers).
+		Random()
 	if err != nil {
 		log.Fatal(err)
 	}

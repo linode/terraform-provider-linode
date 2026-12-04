@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/netip"
 	"regexp"
 	"sort"
 	"strconv"
@@ -22,7 +23,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
@@ -77,7 +78,12 @@ func init() {
 		k8sVersionPrevious = k8sVersions[len(k8sVersions)-2]
 	}
 
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityLKE}, "core")
+	ctx := context.Background()
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLKE).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLKE).
+		Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -95,7 +101,10 @@ func init() {
 		k8sVersionEnterprise = enterpriseVersions[0].ID
 	}
 
-	enterpriseRegion, err = acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{"Kubernetes Enterprise", "VPCs"}, "core")
+	enterpriseRegion, err = acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities("Kubernetes Enterprise", linodego.CapabilityVPCs).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -147,6 +156,45 @@ func checkLKEExists(cluster *linodego.LKECluster) resource.TestCheckFunc {
 		}
 
 		*cluster = *found
+		return nil
+	}
+}
+
+// checkLKEClusterSubnetPrefixLength checks that the VPC subnet used by the LKE cluster
+// has an IPv4 range with the given prefix length.
+func checkLKEClusterSubnetPrefixLength(prefixLength int) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		client := acceptance.TestAccSDKv2Provider.Meta().(*helper.ProviderMeta).Client
+
+		rs, ok := s.RootModule().Resources[resourceClusterName]
+		if !ok {
+			return fmt.Errorf("could not find resource %s", resourceClusterName)
+		}
+
+		vpcID, err := strconv.Atoi(rs.Primary.Attributes["vpc_id"])
+		if err != nil {
+			return fmt.Errorf("failed to parse vpc_id %q: %w", rs.Primary.Attributes["vpc_id"], err)
+		}
+
+		subnetID, err := strconv.Atoi(rs.Primary.Attributes["subnet_id"])
+		if err != nil {
+			return fmt.Errorf("failed to parse subnet_id %q: %w", rs.Primary.Attributes["subnet_id"], err)
+		}
+
+		subnet, err := client.GetVPCSubnet(context.Background(), vpcID, subnetID)
+		if err != nil {
+			return fmt.Errorf("failed to get VPC subnet %d: %w", subnetID, err)
+		}
+
+		prefix, err := netip.ParsePrefix(subnet.IPv4)
+		if err != nil {
+			return fmt.Errorf("failed to parse VPC subnet IPv4 range %q: %w", subnet.IPv4, err)
+		}
+
+		if prefix.Bits() != prefixLength {
+			return fmt.Errorf("expected VPC subnet IPv4 range %s to have prefix length /%d", subnet.IPv4, prefixLength)
+		}
+
 		return nil
 	}
 }
@@ -293,7 +341,7 @@ func TestAccResourceLKECluster_k8sUpgrade(t *testing.T) {
 func TestAccResourceLKECluster_basicUpdates(t *testing.T) {
 	t.Parallel()
 
-	provider, providerMap := acceptance.CreateTestProvider()
+	provider, _ := acceptance.CreateTestProvider()
 
 	// We want to ensure that non-updated values are excluded from update requests
 	acceptance.ModifyProviderMeta(provider,
@@ -330,8 +378,12 @@ func TestAccResourceLKECluster_basicUpdates(t *testing.T) {
 		clusterName := acctest.RandomWithPrefix("tf_test")
 		newClusterName := acctest.RandomWithPrefix("tf_test")
 		resource.Test(t, resource.TestCase{
-			PreCheck:  func() { acceptance.PreCheck(t) },
-			Providers: providerMap,
+			PreCheck: func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
+				"linode": func() (tfprotov6.ProviderServer, error) {
+					return acceptance.ProtoV6CustomProviderFactories["linode"](nil, provider)
+				},
+			},
 			Steps: []resource.TestStep{
 				{
 					Config: tmpl.Basic(t, clusterName, k8sVersionLatest, testRegion),
@@ -535,6 +587,7 @@ func TestAccResourceLKECluster_autoScaler(t *testing.T) {
 }
 
 func TestAccResourceLKECluster_controlPlane(t *testing.T) {
+	acceptance.LongRunningTest(t)
 	t.Parallel()
 
 	acceptance.RunTestWithRetries(t, 2, func(t *acceptance.WrappedT) {
@@ -543,6 +596,11 @@ func TestAccResourceLKECluster_controlPlane(t *testing.T) {
 		testIPv6 := "2001:db8::/32"
 		testIPv4Updated := "203.0.113.1"
 		testIPv6Updated := "2001:db8:1234:abcd::/64"
+		testIPv4Final := "198.51.100.1"
+		testIPv6Final := "2001:db8:5678::/64"
+		revisionID := acctest.RandomWithPrefix("tf-test-rev")
+
+		var initialRevisionID string
 
 		resource.Test(t, resource.TestCase{
 			PreCheck:                 func() { acceptance.PreCheck(t) },
@@ -560,6 +618,12 @@ func TestAccResourceLKECluster_controlPlane(t *testing.T) {
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.enabled", "true"),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv6.0", testIPv6),
+						resource.TestCheckResourceAttrSet(resourceClusterName, "control_plane.0.acl.0.revision_id"),
+						func(s *terraform.State) error {
+							rs := s.RootModule().Resources[resourceClusterName]
+							initialRevisionID = rs.Primary.Attributes["control_plane.0.acl.0.revision_id"]
+							return nil
+						},
 					),
 				},
 				{
@@ -573,10 +637,33 @@ func TestAccResourceLKECluster_controlPlane(t *testing.T) {
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.enabled", "true"),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4Updated),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv6.0", testIPv6Updated),
+						resource.TestCheckResourceAttrSet(resourceClusterName, "control_plane.0.acl.0.revision_id"),
+						func(s *terraform.State) error {
+							rs := s.RootModule().Resources[resourceClusterName]
+							revisionID := rs.Primary.Attributes["control_plane.0.acl.0.revision_id"]
+							if revisionID == initialRevisionID {
+								return fmt.Errorf("expected revision_id to change after ACL update, but it remained %q", revisionID)
+							}
+							return nil
+						},
 					),
 				},
 				{
-					Config: tmpl.ControlPlane(t, clusterName, k8sVersionLatest, testRegion, testIPv4Updated, testIPv6Updated, false, true),
+					Config: tmpl.ControlPlaneRevisionID(t, clusterName, k8sVersionLatest, testRegion, testIPv4Updated, testIPv6Updated, revisionID, true),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4Updated),
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.revision_id", revisionID),
+					),
+				},
+				{
+					Config: tmpl.ControlPlaneRevisionID(t, clusterName, k8sVersionLatest, testRegion, testIPv4Final, testIPv6Final, revisionID, true),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4Final),
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.revision_id", revisionID),
+					),
+				},
+				{
+					Config: tmpl.ControlPlaneRevisionID(t, clusterName, k8sVersionLatest, testRegion, testIPv4Final, testIPv6Final, revisionID, false),
 
 					// Expect a 400 response when attempting to disable HA
 					ExpectError: regexp.MustCompile("\\[400]"),
@@ -899,6 +986,164 @@ func TestAccResourceLKECluster_enterpriseWithPoolSkipDeletePoll(t *testing.T) {
 	})
 }
 
+func TestAccResourceLKECluster_enterpriseVXLAN(t *testing.T) {
+	acceptance.LongRunningTest(t)
+	t.Parallel()
+
+	if k8sVersionEnterprise == "" {
+		t.Skip("No available k8s version for LKE Enterprise test. Skipping now...")
+	}
+
+	acceptance.RunTestWithRetries(t, 2, func(t *acceptance.WrappedT) {
+		clusterName := acctest.RandomWithPrefix("tf-test")
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+			CheckDestroy:             acceptance.CheckLKEClusterDestroy,
+			Steps: []resource.TestStep{
+				{
+					Config: tmpl.EnterpriseVXLAN(t, clusterName, k8sVersionEnterprise, enterpriseRegion),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "label", clusterName),
+						resource.TestCheckResourceAttr(resourceClusterName, "status", "ready"),
+						resource.TestCheckResourceAttr(resourceClusterName, "tier", "enterprise"),
+						resource.TestCheckResourceAttrPair(resourceClusterName, "subnet_id", "linode_vpc_subnet.foobar", "id"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.#", "1"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.routing_mode", "vxlan"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.cluster_cidr_ipv4", "100.64.0.0/12"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.node_cidr_mask_size_ipv4", "25"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.service_cluster_ip_range_ipv4", "100.96.0.0/22"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.max_pods", "64"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.nodebalancer_backend_prefix_length", "22"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.cluster_cidr_ipv6", ""),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.node_cidr_mask_size_ipv6", "0"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.service_cluster_ip_range_ipv6", ""),
+					),
+				},
+				{
+					ResourceName:            resourceClusterName,
+					ImportState:             true,
+					ImportStateVerify:       true,
+					ImportStateVerifyIgnore: []string{"pool.0.nodes.0.status"},
+				},
+			},
+		})
+	})
+}
+
+func TestAccResourceLKECluster_enterpriseVPCOnly(t *testing.T) {
+	acceptance.OptInTest(t)
+	t.Parallel()
+
+	if k8sVersionEnterprise == "" {
+		t.Skip("No available k8s version for LKE Enterprise test. Skipping now...")
+	}
+
+	acceptance.RunTestWithRetries(t, 2, func(t *acceptance.WrappedT) {
+		clusterName := acctest.RandomWithPrefix("tf-test")
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+			CheckDestroy:             acceptance.CheckLKEClusterDestroy,
+			Steps: []resource.TestStep{
+				{
+					Config: tmpl.EnterpriseVPCOnly(t, clusterName, k8sVersionEnterprise, enterpriseRegion, "10.0.0.0/8"),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "label", clusterName),
+						resource.TestCheckResourceAttr(resourceClusterName, "status", "ready"),
+						resource.TestCheckResourceAttr(resourceClusterName, "tier", "enterprise"),
+						resource.TestCheckResourceAttrPair(resourceClusterName, "vpc_id", "linode_vpc.foobar", "id"),
+						resource.TestCheckResourceAttrSet(resourceClusterName, "subnet_id"),
+						checkLKEClusterSubnetPrefixLength(13),
+					),
+				},
+			},
+		})
+	})
+}
+
+func TestAccResourceLKECluster_enterpriseVPCOnlyVXLAN(t *testing.T) {
+	acceptance.OptInTest(t)
+	t.Parallel()
+
+	if k8sVersionEnterprise == "" {
+		t.Skip("No available k8s version for LKE Enterprise test. Skipping now...")
+	}
+
+	acceptance.RunTestWithRetries(t, 2, func(t *acceptance.WrappedT) {
+		clusterName := acctest.RandomWithPrefix("tf-test")
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+			CheckDestroy:             acceptance.CheckLKEClusterDestroy,
+			Steps: []resource.TestStep{
+				{
+					Config: tmpl.EnterpriseVPCOnlyVXLAN(t, clusterName, k8sVersionEnterprise, enterpriseRegion, "10.0.0.0/8"),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "label", clusterName),
+						resource.TestCheckResourceAttr(resourceClusterName, "status", "ready"),
+						resource.TestCheckResourceAttr(resourceClusterName, "tier", "enterprise"),
+						resource.TestCheckResourceAttrPair(resourceClusterName, "vpc_id", "linode_vpc.foobar", "id"),
+						resource.TestCheckResourceAttrSet(resourceClusterName, "subnet_id"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.#", "1"),
+						resource.TestCheckResourceAttr(resourceClusterName, "networking.0.routing_mode", "vxlan"),
+						checkLKEClusterSubnetPrefixLength(19),
+					),
+				},
+			},
+		})
+	})
+}
+
+func TestAccResourceLKECluster_enterpriseVPCOnlyMissingRequiredRange(t *testing.T) {
+	acceptance.OptInTest(t)
+	t.Parallel()
+
+	if k8sVersionEnterprise == "" {
+		t.Skip("No available k8s version for LKE Enterprise test. Skipping now...")
+	}
+
+	// The VPC is created, but the API rejects the cluster before creating it,
+	// so there is no cluster in state for CheckDestroy to look up.
+	clusterName := acctest.RandomWithPrefix("tf-test")
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             acceptance.CheckLKEClusterDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config:      tmpl.EnterpriseVPCOnly(t, clusterName, k8sVersionEnterprise, enterpriseRegion, "192.168.0.0/17"),
+				ExpectError: regexp.MustCompile(`does not include the required IPv4 range 10\.0\.0\.0/8`),
+			},
+		},
+	})
+}
+
+func TestAccResourceLKECluster_networkingValidation(t *testing.T) {
+	t.Parallel()
+
+	clusterName := acctest.RandomWithPrefix("tf-test")
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             acceptance.CheckLKEClusterDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: tmpl.NetworkingValidation(t, clusterName, k8sVersionLatest, testRegion, "standard", "vxlan"),
+				ExpectError: regexp.MustCompile(
+					"`networking` can only be configured when tier is set to \\\"enterprise\\\"",
+				),
+			},
+			{
+				Config: tmpl.NetworkingValidation(t, clusterName, k8sVersionLatest, testRegion, "enterprise", "native"),
+				ExpectError: regexp.MustCompile(
+					"networking.0.max_pods: can only be configured when `networking.0.routing_mode` is set to \\\"vxlan\\\"",
+				),
+			},
+		},
+	})
+}
+
 func TestAccResourceLKECluster_standardNoPools(t *testing.T) {
 	t.Parallel()
 
@@ -1097,9 +1342,16 @@ func TestAccResourceLKECluster_tierNoAccess(t *testing.T) {
 func TestAccResourceLKECluster_poolDiskEncryption(t *testing.T) {
 	t.Parallel()
 
-	diskEncryptionRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLKE, linodego.CapabilityDiskEncryption}, "core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Skipf("Skipping test: unable to get API client: %s", err)
+	}
+	diskEncryptionRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLKE, linodego.CapabilityDiskEncryption).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLKE).
+		Random()
 	if err != nil {
 		t.Skipf("Skipping test: no region with LKE and Disk Encryption capabilities: %s", err)
 	}

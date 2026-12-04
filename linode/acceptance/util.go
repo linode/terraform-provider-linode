@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,7 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/version"
@@ -676,114 +675,235 @@ var accountAvailabilityCaps = set.From([]linodego.RegionCapability{
 	linodego.CapabilityLKE,
 })
 
-// GetRegionsWithCaps returns a list of region IDs that support the given capabilities
-// Parameters:
-// - capabilities: Required capabilities that the regions must support.
-// - siteType: The site type to filter by ("core" or "distributed" or "any").
-// - filters: Optional custom filters for additional criteria.
-func GetRegionsWithCaps(capabilities []linodego.RegionCapability, regionType string, filters ...RegionFilterFunc) ([]string, error) {
-	client, err := GetTestClient()
+type RegionSelector struct {
+	client  *linodego.Client
+	regions []linodego.Region
+	err     error
+}
+
+// NewRegionSelector creates a selector containing only operational regions returned by the API.
+func NewRegionSelector(ctx context.Context, client *linodego.Client) *RegionSelector {
+	regions, err := client.ListRegions(ctx, nil)
 	if err != nil {
-		return nil, err
+		return &RegionSelector{client: client, err: fmt.Errorf("list regions: %w", err)}
 	}
 
-	regions, err := client.ListRegions(context.Background(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	// Fetch per-region account availabilities. On failure, log a warning and proceed without account-level filtering.
-	accountAvail := make(map[string]*set.Set[string])
-	acctAvailabilities, err := client.ListAccountAvailabilities(context.Background(), nil)
-	if err != nil {
-		log.Printf("[WARN] Failed to retrieve account availabilities for regions. "+
-			"Assuming required capabilities are available in all regions for this account. "+
-			"Tests may fail if the account lacks access to necessary capabilities in the selected region. err=%v", err)
-	} else {
-		for _, aa := range acctAvailabilities {
-			avail := set.New[string](len(aa.Available))
-			for _, a := range aa.Available {
-				avail.Insert(a)
-			}
-			accountAvail[aa.Region] = avail
-		}
-	}
-
-	// Determine which of the requested capabilities also require account-level checks.
-	var requiredAccountCaps []linodego.RegionCapability
-	for _, c := range capabilities {
-		if accountAvailabilityCaps.Contains(c) {
-			requiredAccountCaps = append(requiredAccountCaps, c)
-		}
-	}
-
-	// Filter on capabilities and site type
-	regionsWithCaps := slices.DeleteFunc(regions, func(region linodego.Region) bool {
-		// Check if the site type matches
-		// Skip site type check if "any" is passed
-		if !strings.EqualFold(regionType, "any") && !strings.EqualFold(region.SiteType, regionType) {
-			return true
-		}
-
-		capsMap := set.New[linodego.RegionCapability](len(region.Capabilities))
-
-		for _, c := range region.Capabilities {
-			capsMap.Insert(linodego.RegionCapability(strings.ToUpper(c)))
-		}
-
-		for _, c := range capabilities {
-			if !capsMap.Contains(linodego.RegionCapability(strings.ToUpper(string(c)))) {
-				return true
-			}
-		}
-
-		// If account availability data was fetched, verify account-level caps too.
-		// If we have no data at all (fetch failed), skip this check.
-		if len(accountAvail) > 0 && len(requiredAccountCaps) > 0 {
-			regionAvail, ok := accountAvail[region.ID]
-			if !ok {
-				// Region not present in account availabilities → not available.
-				return true
-			}
-			for _, c := range requiredAccountCaps {
-				if !regionAvail.Contains(string(c)) {
-					return true
-				}
-			}
-		}
-
-		return false
+	return (&RegionSelector{client: client, regions: regions}).filteredCopy(func(region linodego.Region) bool {
+		return region.Status == "ok"
 	})
+}
 
-	// Apply test-supplied filters
-	filteredRegions := slices.DeleteFunc(regionsWithCaps, func(region linodego.Region) bool {
+// WithCapabilities keeps regions that support every requested capability.
+func (selector *RegionSelector) WithCapabilities(
+	capabilities ...linodego.RegionCapability,
+) *RegionSelector {
+	required := set.New[string](len(capabilities))
+	for _, capability := range capabilities {
+		required.Insert(strings.ToUpper(string(capability)))
+	}
+
+	return selector.filteredCopy(func(region linodego.Region) bool {
+		available := set.New[string](len(region.Capabilities))
+		for _, capability := range region.Capabilities {
+			available.Insert(strings.ToUpper(capability))
+		}
+
+		for _, capability := range required.Slice() {
+			if !available.Contains(capability) {
+				return false
+			}
+		}
+
+		return true
+	})
+}
+
+// WithSiteType keeps regions matching the requested site type.
+func (selector *RegionSelector) WithSiteType(siteType string) *RegionSelector {
+	if strings.EqualFold(siteType, "any") {
+		return selector.filteredCopy(func(linodego.Region) bool { return true })
+	}
+
+	return selector.filteredCopy(func(region linodego.Region) bool {
+		return strings.EqualFold(region.SiteType, siteType)
+	})
+}
+
+// AvailableForAccount keeps regions where every requested capability is
+// available to the configured account.
+func (selector *RegionSelector) AvailableForAccount(
+	ctx context.Context,
+	capabilities ...linodego.RegionCapability,
+) *RegionSelector {
+	if selector.err != nil {
+		return selector
+	}
+
+	for _, capability := range capabilities {
+		if !accountAvailabilityCaps.Contains(capability) {
+			return selector.withError(fmt.Errorf(
+				"capability %q is not supported by the account availability API",
+				capability,
+			))
+		}
+	}
+
+	if len(capabilities) == 0 {
+		return selector.filteredCopy(func(linodego.Region) bool { return true })
+	}
+
+	if selector.client == nil {
+		return selector.withError(errors.New("region selector has no API client"))
+	}
+
+	availabilities, err := selector.client.ListAccountAvailabilities(ctx, nil)
+	if err != nil {
+		return selector.withError(fmt.Errorf("list account availabilities: %w", err))
+	}
+
+	availableByRegion := make(map[string]*set.Set[string], len(availabilities))
+	for _, availability := range availabilities {
+		availableCapabilities := set.New[string](len(availability.Available))
+		for _, capability := range availability.Available {
+			availableCapabilities.Insert(strings.ToUpper(capability))
+		}
+		availableByRegion[availability.Region] = availableCapabilities
+	}
+
+	return selector.filteredCopy(func(region linodego.Region) bool {
+		availableCapabilities, ok := availableByRegion[region.ID]
+		if !ok {
+			return false
+		}
+
+		for _, capability := range capabilities {
+			if !availableCapabilities.Contains(strings.ToUpper(string(capability))) {
+				return false
+			}
+		}
+
+		return true
+	})
+}
+
+// WithLinodePlans keeps regions where every requested plan is available.
+func (selector *RegionSelector) WithLinodePlans(
+	ctx context.Context,
+	plans ...string,
+) *RegionSelector {
+	if selector.err != nil {
+		return selector
+	}
+
+	if len(plans) == 0 {
+		return selector.filteredCopy(func(linodego.Region) bool { return true })
+	}
+
+	if selector.client == nil {
+		return selector.withError(errors.New("region selector has no API client"))
+	}
+
+	availabilities, err := selector.client.ListRegionsAvailability(ctx, nil)
+	if err != nil {
+		return selector.withError(fmt.Errorf("list region availability: %w", err))
+	}
+
+	availableByRegion := make(map[string]*set.Set[string])
+	for _, availability := range availabilities {
+		if !availability.Available {
+			continue
+		}
+
+		if availableByRegion[availability.Region] == nil {
+			availableByRegion[availability.Region] = set.New[string](0)
+		}
+		availableByRegion[availability.Region].Insert(availability.Plan)
+	}
+
+	return selector.filteredCopy(func(region linodego.Region) bool {
+		availablePlans, ok := availableByRegion[region.ID]
+		if !ok {
+			return false
+		}
+
+		for _, plan := range plans {
+			if !availablePlans.Contains(plan) {
+				return false
+			}
+		}
+
+		return true
+	})
+}
+
+// FilteredBy keeps regions accepted by every supplied filter.
+func (selector *RegionSelector) FilteredBy(filters ...RegionFilterFunc) *RegionSelector {
+	return selector.filteredCopy(func(region linodego.Region) bool {
 		for _, filter := range filters {
 			if !filter(region) {
-				return true
+				return false
 			}
 		}
 
-		return false
+		return true
 	})
+}
 
-	return helper.MapSlice(filteredRegions, func(r linodego.Region) string {
-		return r.ID
+// IDs returns the IDs of all selected regions.
+func (selector *RegionSelector) IDs() ([]string, error) {
+	if selector.err != nil {
+		return nil, selector.err
+	}
+
+	return helper.MapSlice(selector.regions, func(region linodego.Region) string {
+		return region.ID
 	}), nil
 }
 
-// GetRandomRegionWithCaps gets a random region given a list of region capabilities.
-func GetRandomRegionWithCaps(capabilities []linodego.RegionCapability, regionType string, filters ...RegionFilterFunc) (string, error) {
-	regions, err := GetRegionsWithCaps(capabilities, regionType, filters...)
-	if err != nil {
-		return "", err
+// First returns the first selected region ID.
+func (selector *RegionSelector) First() (string, error) {
+	if selector.err != nil {
+		return "", selector.err
 	}
 
-	if len(regions) < 1 {
-		return "", fmt.Errorf("no region found with the provided caps")
+	if len(selector.regions) == 0 {
+		return "", errors.New("no region matches the requested criteria")
 	}
 
-	// #nosec G404 -- Test data, doesn't need to be cryptographically secure
-	return regions[rand.Intn(len(regions))], nil
+	return selector.regions[0].ID, nil
+}
+
+// Random returns a random selected region ID.
+func (selector *RegionSelector) Random() (string, error) {
+	if selector.err != nil {
+		return "", selector.err
+	}
+
+	if len(selector.regions) == 0 {
+		return "", errors.New("no region matches the requested criteria")
+	}
+
+	// #nosec G404 -- Test data, doesn't need to be cryptography
+	return selector.regions[rand.Intn(len(selector.regions))].ID, nil
+}
+
+func (selector *RegionSelector) filteredCopy(keep func(linodego.Region) bool) *RegionSelector {
+	if selector.err != nil {
+		return selector
+	}
+
+	regions := make([]linodego.Region, 0, len(selector.regions))
+	for _, region := range selector.regions {
+		if keep(region) {
+			regions = append(regions, region)
+		}
+	}
+
+	return &RegionSelector{client: selector.client, regions: regions}
+}
+
+func (selector *RegionSelector) withError(err error) *RegionSelector {
+	return &RegionSelector{client: selector.client, regions: selector.regions, err: err}
 }
 
 func GetTestClient() (*linodego.Client, error) {

@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
@@ -43,7 +43,8 @@ type NATGatewayModel struct {
 }
 
 func natGatewayVPCSubnetObject(gw *linodego.NATGateway) (types.Object, diag.Diagnostics) {
-	if gw.VPCSubnet.ID == 0 {
+	// VPCSubnet is nil when the NAT Gateway is not attached to a subnet.
+	if gw.VPCSubnet == nil || gw.VPCSubnet.ID == 0 {
 		return types.ObjectNull(natGatewayVPCSubnetAttrTypes), nil
 	}
 

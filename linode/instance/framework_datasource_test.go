@@ -3,6 +3,7 @@
 package instance_test
 
 import (
+	"context"
 	"log"
 	"testing"
 
@@ -11,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/instance/tmpl"
 )
@@ -20,10 +21,16 @@ func TestAccDataSourceInstances_basic(t *testing.T) {
 	t.Parallel()
 
 	// Resolve a region with support for Maintenance Policy
-	region, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityMaintenancePolicy},
-		"core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityMaintenancePolicy).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,10 +111,16 @@ func TestAccDataSourceInstances_withBlockStorageEncryption(t *testing.T) {
 	instanceName := acctest.RandomWithPrefix("tf_test")
 
 	// Resolve a region with support for Block Storage Encryption
-	targetRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityBlockStorageEncryption},
-		"core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityBlockStorageEncryption).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,10 +154,16 @@ func TestAccDataSourceInstances_withPG(t *testing.T) {
 	pgIDs := []string{"foobar"}
 
 	// Resolve a region with support for PGs
-	targetRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityPlacementGroup},
-		"core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityPlacementGroup).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,11 +302,16 @@ func TestAccDataSourceInstances_interfaceVPCIPv6(t *testing.T) {
 	instanceName := acctest.RandomWithPrefix("tf-test")
 	rootPass := acctest.RandString(64)
 
-	targetRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		log.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).WithCapabilities(
 		linodego.CapabilityLinodes,
 		linodego.CapabilityVPCs,
 		linodego.CapabilityVPCDualStack,
-	}, "core")
+	).WithSiteType("core").AvailableForAccount(ctx, linodego.CapabilityLinodes).Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -390,6 +414,72 @@ func TestAccDataSourceInstances_withLock(t *testing.T) {
 					resource.TestCheckResourceAttr(resName, "instances.0.locks.#", "1"),
 					resource.TestCheckTypeSetElemAttr(resName, "instances.0.locks.*", lockType),
 				),
+			},
+		},
+	})
+}
+
+func TestAccDataSourceInstances_withAlert(t *testing.T) {
+	t.Parallel()
+
+	resName := "data.linode_instances.foobar"
+	label := acctest.RandomWithPrefix("tf_test")
+
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Errorf("Error getting client: %s", err)
+	}
+
+	alerts, err := client.ListMonitorAlertDefinitions(context.Background(), "linode", nil)
+	if err != nil {
+		t.Errorf("Error listing monitor alert definitions: %s", err)
+	}
+
+	if len(alerts) == 0 {
+		t.Skip("No ACLP alerts found, skipping test")
+	}
+
+	systemAlert := alerts[0].ID
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             acceptance.CheckInstanceDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: tmpl.DataWithAlerts(t, label, testRegion, systemAlert),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("instances"),
+						knownvalue.ListSizeExact(1),
+					),
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("instances").AtSliceIndex(0).AtMapKey("label"),
+						knownvalue.StringExact(label),
+					),
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("instances").
+							AtSliceIndex(0).
+							AtMapKey("alerts").
+							AtSliceIndex(0).
+							AtMapKey("system_alerts"),
+						knownvalue.SetSizeExact(1),
+					),
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("instances").
+							AtSliceIndex(0).
+							AtMapKey("alerts").
+							AtSliceIndex(0).
+							AtMapKey("system_alerts"),
+						knownvalue.SetExact([]knownvalue.Check{
+							knownvalue.Int64Exact(int64(systemAlert)),
+						}),
+					),
+				},
 			},
 		},
 	})
