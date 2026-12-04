@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
-	"github.com/linode/linodego/v3"
+	"github.com/linode/linodego/v2"
 )
 
 // Workaround for intermittent 5xx errors when retrieving a database from the API

@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/linode/linodego/v3"
+	"github.com/linode/linodego/v2"
 )
 
 func TestParseAvailabilities(t *testing.T) {
