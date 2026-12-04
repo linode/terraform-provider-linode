@@ -10,7 +10,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/tag/tmpl"
 )
@@ -91,13 +91,15 @@ func TestAccDataSourceTag_reservedIP(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				PreConfig: func() {
-					region, err := acceptance.GetRandomRegionWithCaps(nil, "core")
-					if err != nil {
-						t.Fatalf("Error finding region: %s", err)
-					}
 					client, err := acceptance.GetTestClient()
 					if err != nil {
 						t.Fatalf("Error getting client: %s", err)
+					}
+					region, err := acceptance.NewRegionSelector(context.Background(), client).
+						WithSiteType("core").
+						Random()
+					if err != nil {
+						t.Fatalf("Error finding region: %s", err)
 					}
 					ip, err := client.AllocateReserveIP(context.Background(), linodego.AllocateReserveIPOptions{
 						Type:     "ipv4",
