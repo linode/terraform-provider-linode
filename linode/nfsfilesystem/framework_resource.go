@@ -67,7 +67,7 @@ func (r *Resource) Create(
 	}
 
 	if !data.MaxFileCount.IsNull() && !data.MaxFileCount.IsUnknown() {
-		createOpts.MaxFileCount = data.MaxFileCount.ValueInt64Pointer()
+		createOpts.MaxFileCount = new(data.MaxFileCount.ValueInt64Pointer())
 	}
 
 	if !data.ProtocolVersions.IsNull() && !data.ProtocolVersions.IsUnknown() {

@@ -31,7 +31,7 @@ func TestFlattenNFSFilesystem(t *testing.T) {
 		MountTargetIPs:     []string{"[2400:8900::10]:/training-data-10932"},
 		MountTargetFQDN:    &fqdn,
 		MaxCapacityBytes:   1099511627776,
-		MaxFileCount:       5000000,
+		MaxFileCount:       linodego.Pointer(int64(5000000)),
 		SnapshotUsageBytes: &snapshotUsage,
 		Created:            &created,
 		Updated:            &updated,

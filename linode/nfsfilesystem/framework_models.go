@@ -62,7 +62,7 @@ func (m *BaseModel) Flatten(
 	m.Status = helper.KeepOrUpdateString(m.Status, string(fs.Status), preserveKnown)
 	m.MountTargetFQDN = helper.KeepOrUpdateStringPointer(m.MountTargetFQDN, fs.MountTargetFQDN, preserveKnown)
 	m.MaxCapacityBytes = helper.KeepOrUpdateInt64(m.MaxCapacityBytes, fs.MaxCapacityBytes, preserveKnown)
-	m.MaxFileCount = helper.KeepOrUpdateValue(m.MaxFileCount, flattenMaxFileCount(fs.MaxFileCount), preserveKnown)
+	m.MaxFileCount = helper.KeepOrUpdateValue(m.MaxFileCount, types.Int64PointerValue(fs.MaxFileCount), preserveKnown)
 	m.SnapshotUsageBytes = helper.KeepOrUpdateInt64Pointer(m.SnapshotUsageBytes, fs.SnapshotUsageBytes, preserveKnown)
 	m.LDAPConfigID = helper.KeepOrUpdateStringPointer(m.LDAPConfigID, fs.LDAPConfigID, preserveKnown)
 	m.SourceSnapshotID = helper.KeepOrUpdateIntPointer(m.SourceSnapshotID, fs.SourceSnapshotID, preserveKnown)
@@ -134,15 +134,6 @@ func (m *BaseModel) CopyFrom(other BaseModel, preserveKnown bool) {
 	m.Updated = helper.KeepOrUpdateValue(m.Updated, other.Updated, preserveKnown)
 	m.Tags = helper.KeepOrUpdateValue(m.Tags, other.Tags, preserveKnown)
 	m.Stats = helper.KeepOrUpdateValue(m.Stats, other.Stats, preserveKnown)
-}
-
-// flattenMaxFileCount maps an unlimited (null) max_file_count, which the SDK
-// decodes as 0, to a null Terraform value.
-func flattenMaxFileCount(count int64) types.Int64 {
-	if count == 0 {
-		return types.Int64Null()
-	}
-	return types.Int64Value(count)
 }
 
 // ResourceModel represents the Terraform state for the linode_nfs_filesystem resource.
