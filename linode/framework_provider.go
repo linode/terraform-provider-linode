@@ -85,10 +85,12 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/networkingips"
 	"github.com/linode/terraform-provider-linode/v4/linode/networktransferprices"
 	"github.com/linode/terraform-provider-linode/v4/linode/nfsfilesystem"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsfilesystemaccesspolicy"
 	"github.com/linode/terraform-provider-linode/v4/linode/nfsfilesystems"
 	"github.com/linode/terraform-provider-linode/v4/linode/nfsquota"
 	"github.com/linode/terraform-provider-linode/v4/linode/nfsquotas"
 	"github.com/linode/terraform-provider-linode/v4/linode/nfsspace"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsspaceaccesspolicy"
 	"github.com/linode/terraform-provider-linode/v4/linode/nfsspaces"
 	"github.com/linode/terraform-provider-linode/v4/linode/obj"
 	"github.com/linode/terraform-provider-linode/v4/linode/objbucket"
@@ -308,6 +310,8 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		nfsquota.NewResource,
 		nfsspace.NewResource,
 		nfsfilesystem.NewResource,
+		nfsspaceaccesspolicy.NewResource,
+		nfsfilesystemaccesspolicy.NewResource,
 	}
 }
 
@@ -409,6 +413,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		nfsspaces.NewDataSource,
 		nfsfilesystem.NewDataSource,
 		nfsfilesystems.NewDataSource,
+		nfsspaceaccesspolicy.NewDataSource,
+		nfsfilesystemaccesspolicy.NewDataSource,
 		monitoralertdefinitions.NewDataSource,
 		monitoralertdefinitionentities.NewDataSource,
 		lkenodepool.NewDataSource,
