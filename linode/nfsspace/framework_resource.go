@@ -218,7 +218,7 @@ func (r *Resource) Update(
 			)
 			return
 		}
-		resp.Diagnostics.Append(plan.Flatten(ctx, space, false)...)
+		resp.Diagnostics.Append(plan.Flatten(ctx, space, true)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
