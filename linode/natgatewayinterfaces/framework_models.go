@@ -2,7 +2,7 @@ package natgatewayinterfaces
 
 import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 // Model describes the Terraform data source model for linode_natgateway_interfaces.

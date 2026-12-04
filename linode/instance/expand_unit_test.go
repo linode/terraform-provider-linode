@@ -5,7 +5,7 @@ package instance
 import (
 	"testing"
 
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 func TestExpandInstanceConfigDeviceMap(t *testing.T) {
