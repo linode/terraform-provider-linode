@@ -26,14 +26,10 @@ func preCheckNoOptionalUsers(t *testing.T) {
 	acceptance.PreCheck(t)
 
 	client, err := acceptance.GetTestClient()
-	if err != nil {
-		t.Fatalf("failed to get client: %s", err)
-	}
+	require.NoErrorf(t, err, "failed to get client: %s", err)
 
 	users, err := client.ListTFAOptionalUsers(context.Background(), nil)
-	if err != nil {
-		t.Fatalf("failed to list TFA optional users: %s", err)
-	}
+	require.NoErrorf(t, err, "failed to list TFA optional users: %s", err)
 
 	if len(users) > 0 {
 		t.Skipf("skipping: the account's TFA optional users list must be empty, got %d user(s)", len(users))
