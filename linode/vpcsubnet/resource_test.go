@@ -452,7 +452,15 @@ func TestAccResourceVPCSubnet_natgatewayAddThenRemoveOmitted(t *testing.T) {
 	resName := "linode_vpc_subnet.foobar"
 	subnetLabel := acctest.RandomWithPrefix("tf-test")
 
-	testRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityVPCs, linodego.CapabilityNATGateway}, "core")
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testRegion, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs, linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(fmt.Errorf("Error getting region: %s", err))
 	}
@@ -527,7 +535,15 @@ func TestAccResourceVPCSubnet_natgatewayReplaceThenRemoveNull(t *testing.T) {
 	resName := "linode_vpc_subnet.foobar"
 	subnetLabel := acctest.RandomWithPrefix("tf-test")
 
-	testRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityVPCs, linodego.CapabilityNATGateway}, "core")
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testRegion, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs, linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(fmt.Errorf("Error getting region: %s", err))
 	}

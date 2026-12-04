@@ -188,7 +188,15 @@ func TestAccDataSourceVPCSubnets_natgateway(t *testing.T) {
 
 	resourceName := "data.linode_vpc_subnets.foobar"
 	vpcLabel := acctest.RandomWithPrefix("tf-test")
-	testRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityVPCs, linodego.CapabilityNATGateway}, "core")
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testRegion, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs, linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(fmt.Errorf("Error getting region: %s", err))
 	}

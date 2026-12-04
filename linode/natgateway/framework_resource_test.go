@@ -3,6 +3,7 @@
 package natgateway_test
 
 import (
+	"context"
 	"regexp"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/natgateway/tmpl"
 )
@@ -30,12 +31,17 @@ const (
 func TestAccResourceNATGateway_update(t *testing.T) {
 	t.Parallel()
 
-	region, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{
-			linodego.CapabilityVPCs,
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	region, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs,
 			linodego.CapabilityNATGateway,
-			linodego.CapabilityLinodeInterfaces,
-		}, "core")
+			linodego.CapabilityLinodeInterfaces).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +145,15 @@ func TestAccResourceNATGateway_update(t *testing.T) {
 func TestAccResourceNATGateway_autoscalingEmptyAddresses(t *testing.T) {
 	t.Parallel()
 
-	region, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityVPCs, linodego.CapabilityNATGateway}, "core")
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	region, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs, linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,8 +190,15 @@ func TestAccResourceNATGateway_autoscalingEmptyAddresses(t *testing.T) {
 func TestAccResourceNATGateway_complex(t *testing.T) {
 	t.Parallel()
 
-	region, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityVPCs, linodego.CapabilityNATGateway}, "core")
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	region, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs, linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
