@@ -26,7 +26,6 @@ require (
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.40.1
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
 	github.com/linode/linodego/k8s v1.27.0
-	github.com/linode/linodego/v2 v2.0.0-00010101000000-000000000000
 	github.com/linode/linodego/v3 v3.0.1
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.59.0
@@ -135,4 +134,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace github.com/linode/linodego/v2 => github.com/linode/linodego/v2 v2.11.1-0.20261203195611-79bdcb9b69e5
+replace github.com/linode/linodego/v3 => github.com/linode/linodego/v3 v3.0.2-0.20261203214756-c7998736152e

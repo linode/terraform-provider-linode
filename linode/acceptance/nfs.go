@@ -10,7 +10,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 const (
@@ -38,10 +38,15 @@ func GetNFSTestRegion(t testing.TB) string {
 		return region
 	}
 
-	region, err := GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityNFSStorage},
-		"any",
-	)
+	client, err := GetTestClient()
+	if err != nil {
+		t.Fatalf("failed to get test client: %s", err)
+	}
+
+	ctx := context.Background()
+	region, err := NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityNFSStorage).
+		Random()
 	if err != nil {
 		t.Skipf(
 			"skipping NFS test; no region with the %q capability found (%s). Set %s to override",
