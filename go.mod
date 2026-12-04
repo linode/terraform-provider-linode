@@ -126,4 +126,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace github.com/linode/linodego/v2 => github.com/mawilk90/linodego/v2 v2.0.0-20261119125646-d03531eb6948
+replace github.com/linode/linodego/v2 => github.com/linode/linodego/v2 v2.11.1-0.20261203195611-79bdcb9b69e5

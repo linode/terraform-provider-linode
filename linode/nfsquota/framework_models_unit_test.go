@@ -206,7 +206,6 @@ func TestUserGroupConfigUpdateOptions_emptiesOmittedLists(t *testing.T) {
 	require.Len(t, *opts.UserLimits, 1)
 	require.Equal(t, "1001", (*opts.UserLimits)[0].Identifier)
 	require.Empty(t, *opts.GroupLimits)
-	require.Nil(t, opts.UserGroupLimits)
 }
 
 func TestFlattenQuota_emptyListsAreNull(t *testing.T) {

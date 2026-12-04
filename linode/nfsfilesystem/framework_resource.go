@@ -67,7 +67,7 @@ func (r *Resource) Create(
 	}
 
 	if !data.MaxFileCount.IsNull() && !data.MaxFileCount.IsUnknown() {
-		createOpts.MaxFileCount = data.MaxFileCount.ValueInt64Pointer()
+		createOpts.MaxFileCount = new(data.MaxFileCount.ValueInt64Pointer())
 	}
 
 	if !data.ProtocolVersions.IsNull() && !data.ProtocolVersions.IsUnknown() {
@@ -256,7 +256,7 @@ func (r *Resource) Update(
 			)
 			return
 		}
-		resp.Diagnostics.Append(plan.Flatten(ctx, fs, false)...)
+		resp.Diagnostics.Append(plan.Flatten(ctx, fs, true)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
