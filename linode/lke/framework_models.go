@@ -6,7 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/linode/lkenodepool"
 )
@@ -60,8 +60,9 @@ type LKEControlPlane struct {
 }
 
 type LKEControlPlaneACL struct {
-	Enabled   types.Bool                    `tfsdk:"enabled"`
-	Addresses []LKEControlPlaneACLAddresses `tfsdk:"addresses"`
+	Enabled    types.Bool                    `tfsdk:"enabled"`
+	RevisionID types.String                  `tfsdk:"revision_id"`
+	Addresses  []LKEControlPlaneACLAddresses `tfsdk:"addresses"`
 }
 
 type LKEControlPlaneACLAddresses struct {
@@ -268,6 +269,7 @@ func parseControlPlane(
 		}
 
 		cpACL.Enabled = types.BoolValue(acl.Enabled)
+		cpACL.RevisionID = types.StringValue(acl.RevisionID)
 		cp.ACL = []LKEControlPlaneACL{cpACL}
 	} else {
 		cp.ACL = []LKEControlPlaneACL{}

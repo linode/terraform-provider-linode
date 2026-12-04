@@ -6,7 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
@@ -386,6 +386,12 @@ var resourceSchema = map[string]*schema.Schema{
 							"enabled": {
 								Type:        schema.TypeBool,
 								Description: "Defines default policy. A value of true results in a default policy of DENY. A value of false results in default policy of ALLOW, and has the same effect as delete the ACL configuration.",
+								Computed:    true,
+								Optional:    true,
+							},
+							"revision_id": {
+								Type:        schema.TypeString,
+								Description: "The unique identifier of the current revision of the control plane ACL.",
 								Computed:    true,
 								Optional:    true,
 							},
