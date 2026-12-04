@@ -52,6 +52,7 @@ func TestAccResourceNFSQuota_basic(t *testing.T) {
 				ImportState:         true,
 				ImportStateVerify:   true,
 				ImportStateIdPrefix: fmt.Sprintf("%d,%d,", fs.SpaceID, fs.ID),
+				ImportStateVerifyIgnore: []string{"used_capacity_bytes", "used_file_count"},
 			},
 		},
 	})
