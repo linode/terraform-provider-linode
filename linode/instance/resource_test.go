@@ -21,7 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/linode/instance/tmpl"
@@ -36,9 +36,15 @@ func init() {
 		F:    sweep,
 	})
 
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	region, err := acceptance.NewRegionSelector(ctx, client).WithCapabilities(
 		linodego.CapabilityLinodes, linodego.CapabilityVlans, linodego.CapabilityVPCs, linodego.CapabilityDiskEncryption, linodego.CapabilityBlockStorage,
-	}, "core")
+	).WithSiteType("core").AvailableForAccount(ctx, linodego.CapabilityLinodes, linodego.CapabilityBlockStorage).Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -956,7 +962,7 @@ func TestAccResourceInstance_privateImage(t *testing.T) {
 					resource.TestCheckResourceAttr(resName, "region", testRegion),
 
 					checkInstanceDisks(&instance,
-						testDisk("boot", testDiskSize(2200)),
+						testDisk("boot", testDiskSize(2800)),
 						testDisk("swap", testDiskSize(512)),
 						testDisk("logs", testDiskSize(512)),
 					),
@@ -1107,7 +1113,14 @@ func TestAccResourceInstance_updateMaintenancePolicy(t *testing.T) {
 	t.Parallel()
 	var instance linodego.Instance
 
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityMaintenancePolicy}, "core")
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	require.NoError(t, err)
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityMaintenancePolicy).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	require.NoError(t, err)
 
 	instanceName := acctest.RandomWithPrefix("tf_test")
@@ -1181,6 +1194,85 @@ func TestAccResourceInstance_configUpdate(t *testing.T) {
 						resource.TestCheckResourceAttr(resName, "config.0.helpers.0.network", "false"),
 						resource.TestCheckResourceAttr(resName, "alerts.0.cpu", "80"),
 					),
+				},
+			},
+		})
+	})
+}
+
+func TestAccResourceInstance_withACLPAlerts(t *testing.T) {
+	t.Parallel()
+	var instance linodego.Instance
+	instanceName := acctest.RandomWithPrefix("tf_test")
+	resName := "linode_instance.foobar"
+
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Errorf("Error getting client: %s", err)
+	}
+
+	alerts, err := client.ListMonitorAlertDefinitions(context.Background(), "linode", nil)
+	if err != nil {
+		t.Errorf("Error listing monitor alert definitions: %s", err)
+	}
+
+	if len(alerts) == 0 {
+		t.Skip("No ACLP alerts found, skipping test")
+	}
+
+	systemAlert := alerts[0].ID
+
+	// This test can occasionally fail while running the entire test suite in parallel
+	acceptance.RunTestWithRetries(t, 1, func(t *acceptance.WrappedT) {
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+			CheckDestroy:             acceptance.CheckInstanceDestroy,
+
+			Steps: []resource.TestStep{
+				{
+					Config: tmpl.WithAlerts(t, instanceName, testRegion, systemAlert),
+					Check:  acceptance.CheckInstanceExists(resName, &instance),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue(
+							resName,
+							tfjsonpath.New("label"),
+							knownvalue.StringExact(instanceName),
+						),
+						statecheck.ExpectKnownValue(
+							resName,
+							tfjsonpath.New("tags").AtSliceIndex(0),
+							knownvalue.StringExact("tf_test"),
+						),
+						statecheck.ExpectKnownValue(
+							resName,
+							tfjsonpath.New("alerts").AtSliceIndex(0).AtMapKey("system_alerts"),
+							knownvalue.SetSizeExact(1),
+						),
+						statecheck.ExpectKnownValue(
+							resName,
+							tfjsonpath.New("alerts").AtSliceIndex(0).AtMapKey("system_alerts"),
+							knownvalue.SetExact([]knownvalue.Check{
+								knownvalue.Int64Exact(int64(systemAlert)),
+							}),
+						),
+					},
+				},
+				{
+					Config: tmpl.AlertsUpdates(t, instanceName, testRegion),
+					Check:  acceptance.CheckInstanceExists(resName, &instance),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue(
+							resName,
+							tfjsonpath.New("label"),
+							knownvalue.StringExact(fmt.Sprintf("%s_r", instanceName)),
+						),
+						statecheck.ExpectKnownValue(
+							resName,
+							tfjsonpath.New("alerts").AtSliceIndex(0).AtMapKey("system_alerts"),
+							knownvalue.SetSizeExact(0),
+						),
+					},
 				},
 			},
 		})
@@ -2316,7 +2408,22 @@ func TestAccResourceInstance_ipv4Sharing(t *testing.T) {
 
 	// We need to manually override the region as IP sharing capabilities aren't
 	// explicitly mentioned by the API.
-	const region = "us-west"
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes).
+		WithSiteType("core").
+		FilteredBy(func(region linodego.Region) bool {
+			return region.ID == "us-west"
+		}).
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	failoverResName := "linode_instance.failover"
 
@@ -2367,7 +2474,15 @@ func TestAccResourceInstance_userData(t *testing.T) {
 	var instance linodego.Instance
 	instanceName := acctest.RandomWithPrefix("tf_test")
 
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityMetadata}, "core")
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityMetadata).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2470,7 +2585,15 @@ func TestAccResourceInstance_firewallOnCreation(t *testing.T) {
 	var instance linodego.Instance
 	instanceName := acctest.RandomWithPrefix("tf_test")
 
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityCloudFirewall}, "core")
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityCloudFirewall).
+		WithSiteType("core").
+		Random()
 	rootPass := acctest.RandString(64)
 	if err != nil {
 		t.Fatal(err)
@@ -2549,9 +2672,7 @@ func TestAccResourceInstance_VPCInterface(t *testing.T) {
 						"resize_disk",
 						"migration_type",
 						"firewall_id",
-						"capabilities.#",
-						"capabilities.0",
-						"capabilities.1",
+						"capabilities",
 					},
 				},
 			},
@@ -2647,12 +2768,17 @@ func TestAccResourceInstance_migration(t *testing.T) {
 	instanceName := acctest.RandomWithPrefix("tf_test")
 
 	// Resolve a region to migrate to
-	targetRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes}, "core",
-		func(v linodego.Region) bool {
-			return v.ID != testRegion
-		},
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes).
+		WithSiteType("core").
+		FilteredBy(func(region linodego.Region) bool { return region.ID != testRegion }).
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2704,9 +2830,16 @@ func TestAccResourceInstance_withPG(t *testing.T) {
 	pgIDs := []string{"g1"}
 
 	// Resolve a region with support for PGs
-	targetRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityPlacementGroup}, "core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityPlacementGroup).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2751,9 +2884,16 @@ func TestAccResourceInstance_pgAssignment(t *testing.T) {
 	pgIDs := []string{"g1", "g2"}
 
 	// Resolve a region with support for PGs
-	testRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityPlacementGroup}, "core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	testRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityPlacementGroup).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2841,9 +2981,16 @@ func TestAccResourceInstance_diskEncryption(t *testing.T) {
 	rootPass := acctest.RandString(64)
 
 	// Resolve a region that supports disk encryption
-	targetRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityDiskEncryption}, "core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityDiskEncryption).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2976,7 +3123,7 @@ func TestAccResourceInstance_interfaceGenerationLegacy(t *testing.T) {
 				ResourceName:            resName,
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"root_pass", "authorized_keys", "image", "resize_disk", "migration_type", "firewall_id"},
+				ImportStateVerifyIgnore: []string{"root_pass", "authorized_keys", "image", "resize_disk", "migration_type", "firewall_id", "capabilities"},
 			},
 		},
 	})
@@ -3064,11 +3211,16 @@ func TestAccResourceInstance_interfaceVPCIPv6(t *testing.T) {
 	instanceName := acctest.RandomWithPrefix("tf-test")
 	rootPass := acctest.RandString(64)
 
-	targetRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).WithCapabilities(
 		linodego.CapabilityLinodes,
 		linodego.CapabilityVPCs,
 		linodego.CapabilityVPCDualStack,
-	}, "core")
+	).WithSiteType("core").AvailableForAccount(ctx, linodego.CapabilityLinodes).Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -3258,10 +3410,15 @@ func TestAccResourceInstance_configInterfaceVPCIPv6(t *testing.T) {
 	instanceName := acctest.RandomWithPrefix("tf-test")
 	rootPass := acctest.RandString(64)
 
-	targetRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).WithCapabilities(
 		linodego.CapabilityLinodes,
 		linodego.CapabilityVPCs,
-	}, "core")
+	).WithSiteType("core").AvailableForAccount(ctx, linodego.CapabilityLinodes).Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -3671,7 +3828,6 @@ func TestAccResourceInstance_deleteWithReservedIP(t *testing.T) {
 	t.Parallel()
 	var instance linodego.Instance
 	resourceName := "linode_instance.foobar"
-	testRegion := "us-east"
 	reservedIP := ""
 	instanceName := acctest.RandomWithPrefix("tf_test")
 	ipResourceName := "linode_networking_ip.test"

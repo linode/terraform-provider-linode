@@ -19,6 +19,7 @@ type TemplateData struct {
 	HighAvailability bool
 	Region           string
 	ACLEnabled       bool
+	RevisionID       string
 	IPv4             string
 	IPv6             string
 	PoolLabel        string
@@ -27,6 +28,8 @@ type TemplateData struct {
 	AuditLogsEnabled bool
 	Tier             string
 	FirewallID       int
+	RoutingMode      string
+	VPCIPv4Range     string
 }
 
 func Basic(t testing.TB, name, version, region string) string {
@@ -86,6 +89,20 @@ func ControlPlane(t testing.TB, name, version, region, ipv4, ipv6 string, ha, en
 		})
 }
 
+func ControlPlaneRevisionID(t testing.TB, name, version, region, ipv4, ipv6, revisionID string, ha bool) string {
+	return acceptance.ExecuteTemplate(t,
+		"lke_cluster_control_plane", TemplateData{
+			Label:            name,
+			HighAvailability: ha,
+			K8sVersion:       version,
+			Region:           region,
+			IPv4:             ipv4,
+			IPv6:             ipv6,
+			ACLEnabled:       true,
+			RevisionID:       revisionID,
+		})
+}
+
 func NoCount(t testing.TB, name, version, region string) string {
 	return acceptance.ExecuteTemplate(t,
 		"lke_cluster_no_count", TemplateData{
@@ -114,6 +131,32 @@ func EnterpriseFirewall(t testing.TB, name, version, region string, firewall_id 
 		"lke_cluster_enterprise", TemplateData{Label: name, K8sVersion: version, Region: region, FirewallID: firewall_id})
 }
 
+func EnterpriseVXLAN(t testing.TB, name, version, region string) string {
+	return acceptance.ExecuteTemplate(t,
+		"lke_cluster_enterprise_vxlan", TemplateData{Label: name, K8sVersion: version, Region: region})
+}
+
+func EnterpriseVPCOnly(t testing.TB, name, version, region, vpcIPv4Range string) string {
+	return acceptance.ExecuteTemplate(t,
+		"lke_cluster_enterprise_vpc_only",
+		TemplateData{Label: name, K8sVersion: version, Region: region, VPCIPv4Range: vpcIPv4Range},
+	)
+}
+
+func EnterpriseVPCOnlyVXLAN(t testing.TB, name, version, region, vpcIPv4Range string) string {
+	return acceptance.ExecuteTemplate(t,
+		"lke_cluster_enterprise_vpc_only",
+		TemplateData{Label: name, K8sVersion: version, Region: region, VPCIPv4Range: vpcIPv4Range, RoutingMode: "vxlan"},
+	)
+}
+
+func NetworkingValidation(t testing.TB, name, version, region, tier, routingMode string) string {
+	return acceptance.ExecuteTemplate(t,
+		"lke_cluster_networking_validation",
+		TemplateData{Label: name, K8sVersion: version, Region: region, Tier: tier, RoutingMode: routingMode},
+	)
+}
+
 func EnterpriseNoPools(t testing.TB, name, version, region string) string {
 	return acceptance.ExecuteTemplate(t,
 		"lke_no_pools", TemplateData{Label: name, K8sVersion: version, Region: region, Tier: "enterprise"})
@@ -137,6 +180,11 @@ func DataBasic(t testing.TB, name, version, region string) string {
 func DataEnterprise(t testing.TB, name, version, region, updateStrategy string, firewall_id int) string {
 	return acceptance.ExecuteTemplate(t,
 		"lke_cluster_data_enterprise", TemplateData{Label: name, K8sVersion: version, Region: region, UpdateStrategy: updateStrategy, FirewallID: firewall_id})
+}
+
+func DataEnterpriseVXLAN(t testing.TB, name, version, region string) string {
+	return acceptance.ExecuteTemplate(t,
+		"lke_cluster_data_enterprise_vxlan", TemplateData{Label: name, K8sVersion: version, Region: region})
 }
 
 func DataAutoscaler(t testing.TB, name, version, region string) string {
