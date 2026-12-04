@@ -3,7 +3,7 @@ package lkeversion
 import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/linode/linodego/v3"
+	"github.com/linode/linodego/v2"
 )
 
 type DataSourceModel struct {

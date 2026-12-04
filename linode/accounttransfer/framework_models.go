@@ -2,7 +2,7 @@ package accounttransfer
 
 import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/linode/linodego/v3"
+	"github.com/linode/linodego/v2"
 )
 
 type RegionTransferModel struct {
