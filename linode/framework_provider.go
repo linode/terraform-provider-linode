@@ -21,6 +21,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/consumerimagesharegroupimageshares"
 	"github.com/linode/terraform-provider-linode/v4/linode/consumerimagesharegrouptoken"
 	"github.com/linode/terraform-provider-linode/v4/linode/consumerimagesharegrouptokens"
+	"github.com/linode/terraform-provider-linode/v4/linode/databaseaccesscontrols"
 	"github.com/linode/terraform-provider-linode/v4/linode/databaseengines"
 	"github.com/linode/terraform-provider-linode/v4/linode/databasemysqlconfig"
 	"github.com/linode/terraform-provider-linode/v4/linode/databasemysqlv2"
@@ -72,6 +73,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstream"
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreamhistory"
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreams"
+	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreamsquotas"
 	"github.com/linode/terraform-provider-linode/v4/linode/natgateway"
 	"github.com/linode/terraform-provider-linode/v4/linode/natgatewayaddress"
 	"github.com/linode/terraform-provider-linode/v4/linode/natgatewayaddresses"
@@ -306,6 +308,7 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		monitorlogsdestination.NewResource,
 		monitorlogsstream.NewResource,
 		monitoralertdefinition.NewResource,
+		databaseaccesscontrols.NewResource,
 		natgateway.NewResource,
 	}
 }
@@ -341,6 +344,7 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		nbconfig.NewDataSource,
 		nbtypes.NewDataSource,
 		instancetype.NewDataSource,
+		instance.NewDataSource,
 		instancetypes.NewDataSource,
 		iamentities.NewDataSource,
 		iamuser.NewDataSource,
@@ -415,6 +419,7 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		monitorlogsdestinations.NewDataSource,
 		monitorlogsstream.NewDataSource,
 		monitorlogsstreamhistory.NewDataSource,
+		monitorlogsstreamsquotas.NewDataSource,
 		monitorlogsstreams.NewDataSource,
 		monitoralertchannels.NewDataSource,
 		vpcdefaultranges.NewDataSource,

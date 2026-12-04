@@ -9,7 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/lke/tmpl"
 )
@@ -149,6 +149,7 @@ func TestAccDataSourceLKECluster_controlPlane(t *testing.T) {
 						resource.TestCheckResourceAttr(dataSourceClusterName, "control_plane.0.acl.0.enabled", "true"),
 						resource.TestCheckResourceAttr(dataSourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4),
 						resource.TestCheckResourceAttr(dataSourceClusterName, "control_plane.0.acl.0.addresses.0.ipv6.0", testIPv6),
+						resource.TestCheckResourceAttrSet(dataSourceClusterName, "control_plane.0.acl.0.revision_id"),
 						resource.TestCheckResourceAttrSet(dataSourceClusterName, "pools.0.id"),
 						resource.TestCheckResourceAttrSet(dataSourceClusterName, "kubeconfig"),
 					),
@@ -161,7 +162,15 @@ func TestAccDataSourceLKECluster_controlPlane(t *testing.T) {
 func TestAccDataSourceLKECluster_enterprise(t *testing.T) {
 	t.Parallel()
 
-	//enterpriseRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{"Kubernetes Enterprise", "VPCs"}, "core")
+	//ctx := context.Background()
+	//client, err := acceptance.GetTestClient()
+	//if err != nil {
+	//	t.Fatal(err)
+	//}
+	//enterpriseRegion, err := acceptance.NewRegionSelector(ctx, client).
+	//	WithCapabilities("Kubernetes Enterprise", linodego.CapabilityVPCs).
+	//	WithSiteType("core").
+	//	Random()
 	//if err != nil {
 	//	t.Fatal(err)
 	//}
@@ -231,4 +240,49 @@ func TestAccDataSourceLKECluster_enterprise(t *testing.T) {
 	})
 
 	client.DeleteFirewall(context.Background(), firewall.ID)
+}
+
+func TestAccDataSourceLKECluster_enterpriseVXLAN(t *testing.T) {
+	acceptance.LongRunningTest(t)
+	t.Parallel()
+
+	if k8sVersionEnterprise == "" {
+		t.Skip("No available k8s version for LKE Enterprise test. Skipping now...")
+	}
+
+	acceptance.RunTestWithRetries(t, 2, func(t *acceptance.WrappedT) {
+		clusterName := acctest.RandomWithPrefix("tf-test")
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+			CheckDestroy:             acceptance.CheckLKEClusterDestroy,
+			Steps: []resource.TestStep{
+				{
+					Config: tmpl.DataEnterpriseVXLAN(t, clusterName, k8sVersionEnterprise, enterpriseRegion),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(dataSourceClusterName, "label", clusterName),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "tier", "enterprise"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.#", "1"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.0.routing_mode", "vxlan"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.0.cluster_cidr_ipv4", "100.64.0.0/11"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.0.node_cidr_mask_size_ipv4", "24"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.0.service_cluster_ip_range_ipv4", "100.96.0.0/20"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.0.max_pods", "110"),
+						resource.TestCheckResourceAttr(dataSourceClusterName, "networking.0.nodebalancer_backend_prefix_length", "21"),
+						resource.TestCheckNoResourceAttr(dataSourceClusterName, "networking.0.cluster_cidr_ipv6"),
+						resource.TestCheckNoResourceAttr(dataSourceClusterName, "networking.0.node_cidr_mask_size_ipv6"),
+						resource.TestCheckNoResourceAttr(dataSourceClusterName, "networking.0.service_cluster_ip_range_ipv6"),
+						resource.TestCheckResourceAttrPair(
+							dataSourceClusterName, "networking.0.routing_mode",
+							resourceClusterName, "networking.0.routing_mode",
+						),
+						resource.TestCheckResourceAttrPair(
+							dataSourceClusterName, "networking.0.cluster_cidr_ipv4",
+							resourceClusterName, "networking.0.cluster_cidr_ipv4",
+						),
+					),
+				},
+			},
+		})
+	})
 }

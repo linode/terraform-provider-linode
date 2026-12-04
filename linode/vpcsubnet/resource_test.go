@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/linode/vpcsubnet/tmpl"
@@ -26,7 +26,16 @@ import (
 var testRegion string
 
 func init() {
-	r, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityLinodes, linodego.CapabilityVPCs}, "core")
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		log.Fatal(fmt.Errorf("Error getting client: %s", err))
+	}
+	ctx := context.Background()
+	r, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLinodes, linodego.CapabilityVPCs).
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(fmt.Errorf("Error getting region: %s", err))
 	}
@@ -164,10 +173,15 @@ func TestAccResourceVPCSubnet_dualStack(t *testing.T) {
 	resName := "linode_vpc_subnet.foobar"
 	subnetLabel := acctest.RandomWithPrefix("tf-test")
 
-	targetRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{
-		linodego.CapabilityVPCs,
-		linodego.CapabilityVPCDualStack,
-	}, "core")
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityVPCs, linodego.CapabilityVPCDualStack).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -226,10 +240,9 @@ func TestAccResourceVPCSubnet_dualStack(t *testing.T) {
 }
 
 func TestAccResourceVPCSubnet_create_InvalidLabel_basic(t *testing.T) {
-	t.Skip("Reason: defect ARB-8019")
 	t.Parallel()
 
-	subnetLabel := acctest.RandomWithPrefix("tf-test") + "__"
+	subnetLabel := acctest.RandomWithPrefix("tf-test") + "!?#"
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },
@@ -238,19 +251,18 @@ func TestAccResourceVPCSubnet_create_InvalidLabel_basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      tmpl.Basic(t, subnetLabel, "172.16.0.0/24", testRegion),
-				ExpectError: regexp.MustCompile("Must only use ASCII letters, numbers, and dashes"),
+				ExpectError: regexp.MustCompile("Must only use ASCII letters, numbers, underscores, dashes and\\s+periods"),
 			},
 		},
 	})
 }
 
 func TestAccResourceVPCSubnet_update_invalidLabel(t *testing.T) {
-	t.Skip("Reason: defect ARB-8019")
 	t.Parallel()
 	resName := "linode_vpc_subnet.foobar"
 	subnetLabel := acctest.RandomWithPrefix("tf-test")
 
-	invalidLabel := "invalid_test_label"
+	invalidLabel := "invalid_test_label_!?#"
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },
@@ -268,7 +280,7 @@ func TestAccResourceVPCSubnet_update_invalidLabel(t *testing.T) {
 			},
 			{
 				Config:      tmpl.Updates(t, invalidLabel, "192.168.0.0/26", testRegion),
-				ExpectError: regexp.MustCompile("Must only use ASCII letters, numbers, and dashes"),
+				ExpectError: regexp.MustCompile("Must only use ASCII letters, numbers, underscores, dashes and\\s+periods"),
 			},
 		},
 	})
