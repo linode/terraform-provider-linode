@@ -58,7 +58,7 @@ Each Linode user will be stored in the `users` attribute and will export the fol
 
 * `user_type` - The type of this user.
 
-* [`global_grants`](#global-grants) - (Read-Only Object List) The Account-level grants a User has. Referenced with an index (e.g. `global_grants.0.account_access`).
+* [`global_grants`](#global-grants) - (Read-Only Object List) The Account-level grants a User has. Referenced with an index (e.g. `global_grants[0].account_access`).
 
 * [`database_grant`](#grant) - (Read-Only Object Set) The grants this User has pertaining to Databases on this Account. Set elements can't be referenced by index; use a `for` expression or `tolist(...)` to access them.
 
@@ -85,6 +85,8 @@ Each Linode user will be stored in the `users` attribute and will export the fol
 * `password_created` - The date and time when this User’s current password was created. User passwords are first created during the Account sign-up process, and updated using the Reset Password webpage. null if this User has not created a password yet.
 
 * `tfa_enabled` - A boolean value indicating if the User has Two Factor Authentication (TFA) enabled.
+
+* `tfa_enforced` - Whether the account policy and exemptions require this user to use two-factor authentication, independently of whether it is enabled.
 
 * `verified_phone_number` - The phone number verified for this User Profile with the Phone Number Verify command. null if this User Profile has no verified phone number.
 
@@ -138,4 +140,6 @@ Each Linode user will be stored in the `users` attribute and will export the fol
 
 * `tfa_enabled`
 
-* `verfied_phone_number`
+* `tfa_enforced`
+
+* `verified_phone_number`
