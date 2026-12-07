@@ -14,6 +14,7 @@ type InstanceTypeFilterModel struct {
 	ID      types.String                     `tfsdk:"id"`
 	Order   types.String                     `tfsdk:"order"`
 	OrderBy types.String                     `tfsdk:"order_by"`
+	Region  types.String                     `tfsdk:"region"`
 	Filters frameworkfilter.FiltersModelType `tfsdk:"filter"`
 	Types   []instancetype.DataSourceModel   `tfsdk:"types"`
 }

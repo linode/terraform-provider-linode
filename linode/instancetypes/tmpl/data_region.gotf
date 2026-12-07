@@ -1,0 +1,24 @@
+{{ define "instance_types_data_region" }}
+
+provider "linode" {
+  api_version = {{ printf "%q" .APIVersion }}
+}
+
+data "linode_instance_types" "foobar" {
+  region = {{ printf "%q" .Region }}
+}
+
+data "linode_instance_types" "empty" {
+  region = {{ printf "%q" .Region }}
+
+  filter {
+    name   = "label"
+    values = ["terraform-test-nonexistent-instance-type"]
+  }
+}
+
+output "available_type_ids" {
+  value = toset([for instance_type in data.linode_instance_types.foobar.types : instance_type.id])
+}
+
+{{ end }}

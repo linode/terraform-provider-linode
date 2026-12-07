@@ -25,3 +25,10 @@ func DataByClass(t testing.TB) string {
 	return acceptance.ExecuteTemplate(t,
 		"instance_types_data_by_class", nil)
 }
+
+func DataRegion(t testing.TB, region, apiVersion string) string {
+	return acceptance.ExecuteTemplate(t, "instance_types_data_region", struct {
+		Region     string
+		APIVersion string
+	}{Region: region, APIVersion: apiVersion})
+}

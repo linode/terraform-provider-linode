@@ -36,3 +36,5 @@ terraform-provider-linode
 
 dist/**
 vendor/**
+
+.envrc

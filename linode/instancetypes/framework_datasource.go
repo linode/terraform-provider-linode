@@ -2,8 +2,11 @@ package instancetypes
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/hashicorp/go-set/v3"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
@@ -44,30 +47,56 @@ func (r *DataSource) Read(
 		return
 	}
 	data.ID = id
+	if !data.Region.IsNull() {
+		data.ID = types.StringValue(id.ValueString() + ":" + data.Region.ValueString())
+	}
 
 	result, d := filterConfig.GetAndFilter(
-		ctx, r.Meta.Client, data.Filters, listInstanceTypes, data.Order, data.OrderBy)
+		ctx, r.Meta.Client, data.Filters, listInstanceTypesInRegion(data.Region.ValueString()), data.Order, data.OrderBy)
 	if d != nil {
 		resp.Diagnostics.Append(d)
 		return
 	}
 
-	data.parseInstanceTypes(ctx, helper.AnySliceToTyped[linodego.LinodeType](result))
+	resp.Diagnostics.Append(data.parseInstanceTypes(ctx, helper.AnySliceToTyped[linodego.LinodeType](result))...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func listInstanceTypes(ctx context.Context, client *linodego.Client, filter string) ([]any, error) {
-	tflog.Debug(ctx, "Listing instance types", map[string]any{
-		"filter_header": filter,
-	})
+func listInstanceTypesInRegion(region string) func(context.Context, *linodego.Client, string) ([]any, error) {
+	return func(ctx context.Context, client *linodego.Client, filter string) ([]any, error) {
+		tflog.Debug(ctx, "Listing instance types", map[string]any{
+			"filter_header": filter,
+		})
+		instanceTypes, err := client.ListTypes(ctx, &linodego.ListOptions{Filter: filter})
+		if err != nil {
+			return nil, err
+		}
+		if region == "" {
+			return helper.TypedSliceToAny(instanceTypes), nil
+		}
 
-	types, err := client.ListTypes(ctx, &linodego.ListOptions{
-		Filter: filter,
-	})
-	if err != nil {
-		return nil, err
+		availability, err := client.GetRegionAvailability(ctx, region)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get instance type availability for region %q: %w", region, err)
+		}
+
+		available := set.New[string](len(availability))
+		for _, entry := range availability {
+			if entry.Available {
+				available.Insert(entry.Plan)
+			}
+		}
+
+		filtered := make([]linodego.LinodeType, 0, len(instanceTypes))
+		for _, item := range instanceTypes {
+			if available.Contains(item.ID) {
+				filtered = append(filtered, item)
+			}
+		}
+		return helper.TypedSliceToAny(filtered), nil
 	}
-
-	return helper.TypedSliceToAny(types), nil
 }

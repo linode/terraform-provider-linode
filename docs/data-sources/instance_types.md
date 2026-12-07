@@ -36,6 +36,40 @@ output "type_ids" {
 }
 ```
 
+Check whether a type is available in a region before creating an instance:
+
+```hcl
+variable "region" {
+  type = string
+}
+
+variable "instance_type" {
+  type = string
+}
+
+data "linode_instance_types" "available" {
+  region = var.region
+}
+
+resource "linode_instance" "example" {
+  label  = "example"
+  region = var.region
+  type   = var.instance_type
+
+  lifecycle {
+    precondition {
+      condition     = contains([for t in data.linode_instance_types.available.types : t.id], var.instance_type)
+      error_message = "The selected instance type is not available in the selected region."
+    }
+  }
+}
+```
+
+The precondition can be evaluated during planning when the region and type are
+known then. Otherwise, Terraform may defer the data source read and the check
+until apply. Availability can change after the check and does not guarantee
+that the account can create the instance.
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -47,6 +81,8 @@ The following arguments are supported:
 * `order_by` - (Optional) The attribute to order the results by. See the [Filterable Fields section](#filterable-fields) for a list of valid fields.
 
 * `order` - (Optional) The order in which results should be returned. (`asc`, `desc`; default `desc`)
+
+* `region` - (Optional) The region ID. Only types reported as available in this region are returned. This can be combined with the other filters.
 
 ### Filter
 

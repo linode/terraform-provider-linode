@@ -1,7 +1,9 @@
 package instancetypes
 
 import (
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper/frameworkfilter"
 	"github.com/linode/terraform-provider-linode/v4/linode/instancetype"
 )
@@ -25,6 +27,11 @@ var frameworkDataSourceSchema = schema.Schema{
 		},
 		"order_by": filterConfig.OrderBySchema(),
 		"order":    filterConfig.OrderSchema(),
+		"region": schema.StringAttribute{
+			Description: "Only return instance types currently available in this region.",
+			Optional:    true,
+			Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
+		},
 		"types": schema.ListNestedAttribute{
 			Description: "The returned list of instance types.",
 			Computed:    true,
