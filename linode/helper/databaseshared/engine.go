@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 func ResolveValidDBEngine(

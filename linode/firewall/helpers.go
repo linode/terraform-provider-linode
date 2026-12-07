@@ -6,7 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 // firewallDeviceAssignment is a helper struct intended to be used in conjunction

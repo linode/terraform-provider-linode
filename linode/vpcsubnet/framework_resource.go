@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
@@ -211,7 +211,7 @@ func (r *Resource) Update(
 	shouldUpdate := false
 
 	if !state.Label.Equal(plan.Label) {
-		updateOpts.Label = plan.Label.ValueString()
+		updateOpts.Label = plan.Label.ValueStringPointer()
 		shouldUpdate = true
 	}
 

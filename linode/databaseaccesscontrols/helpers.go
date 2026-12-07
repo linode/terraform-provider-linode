@@ -8,7 +8,7 @@ import (
 
 	"github.com/hashicorp/go-set/v3"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 // updateDBAllowListByEngine updates the allow list of the given database,
