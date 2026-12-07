@@ -184,13 +184,16 @@ func DeleteAllObjects(
 	}
 
 	tflog.Debug(ctx, fmt.Sprintf("Deleting all keys in the list: %v", objectsToDelete))
-	_, err := s3client.DeleteObjects(context.Background(), &s3.DeleteObjectsInput{
+	output, err := s3client.DeleteObjects(context.Background(), &s3.DeleteObjectsInput{
 		Bucket:                    aws.String(bucketName),
 		Delete:                    &s3types.Delete{Objects: objectsToDelete},
 		BypassGovernanceRetention: &bypassRetention,
 	})
+	if err != nil {
+		return err
+	}
 
-	return err
+	return deleteObjectsErr(output)
 }
 
 // deleteAllObjectVersions deletes all versions of a given object
@@ -242,7 +245,7 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 	}
 
 	tflog.Debug(ctx, fmt.Sprintf("Delete all versions and delete markers in the list: %v", objectsToDelete))
-	_, err := client.DeleteObjects(
+	output, err := client.DeleteObjects(
 		context.Background(),
 		&s3.DeleteObjectsInput{
 			Bucket:                    aws.String(bucket),
@@ -255,6 +258,24 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 			return err
 		}
 		tflog.Warn(ctx, fmt.Sprintf("Bucket or object does not exist: %v", err))
+		return nil
 	}
-	return nil
+	return deleteObjectsErr(output)
+}
+
+// deleteObjectsErr reports the per-key failures that DeleteObjects returns
+// alongside a nil error.
+func deleteObjectsErr(output *s3.DeleteObjectsOutput) error {
+	if output == nil || len(output.Errors) == 0 {
+		return nil
+	}
+
+	first := output.Errors[0]
+	return fmt.Errorf(
+		"delete %d object(s): first failure on key %q: %s: %s",
+		len(output.Errors),
+		aws.ToString(first.Key),
+		aws.ToString(first.Code),
+		aws.ToString(first.Message),
+	)
 }

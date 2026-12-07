@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -100,13 +101,24 @@ func TestAccResourceObjectKey_all_regions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Extract unique regions from endpoints
-	regionSet := set.New[string](len(endpoints))
+	allRegions := set.New[string](len(endpoints))
+	classERegions := set.New[string](len(endpoints))
+	keyClassesListed := false
 	for _, endpoint := range endpoints {
-		regionSet.Insert(endpoint.Region)
+		allRegions.Insert(endpoint.Region)
+		if len(endpoint.SupportedKeyClasses) > 0 {
+			keyClassesListed = true
+		}
+		if slices.Contains(endpoint.SupportedKeyClasses, linodego.ObjectStorageKeyClassE) {
+			classERegions.Insert(endpoint.Region)
+		}
 	}
 
-	regions := regionSet.Slice()
+	// The API lists key classes only for accounts with Infrequent Access enabled.
+	regions := allRegions.Slice()
+	if keyClassesListed {
+		regions = classERegions.Slice()
+	}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },
