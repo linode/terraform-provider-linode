@@ -10,8 +10,6 @@ import (
 type RegionsAvailabilityFilterModel struct {
 	ID             types.String                                 `tfsdk:"id"`
 	Filters        frameworkfilter.FiltersModelType             `tfsdk:"filter"`
-	Order          types.String                                 `tfsdk:"order"`
-	OrderBy        types.String                                 `tfsdk:"order_by"`
 	Availabilities []regionavailability.RegionAvailabilityModel `tfsdk:"availabilities"`
 }
 

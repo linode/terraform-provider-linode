@@ -33,10 +33,6 @@ The following arguments are supported:
   * `values` - (Required) One or more values to match.
   * `match_by` - (Optional) The comparison method: `exact`, `substring`, `sub`, `re`, or `regex`.
 
-* `order` - (Optional) The order in which results are returned. Valid values are `asc` and `desc`.
-
-* `order_by` - (Optional) The field used to order results. Valid values are `region`, `plan`, and `available`.
-
 ## Attributes Reference
 
 The following attributes are exported:

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
@@ -50,8 +51,8 @@ func (d *DataSource) Read(
 		d.Meta.Client,
 		data.Filters,
 		listRegionsAvailability,
-		data.Order,
-		data.OrderBy,
+		types.StringNull(),
+		types.StringNull(),
 	)
 	if diagnostic != nil {
 		resp.Diagnostics.Append(diagnostic)
