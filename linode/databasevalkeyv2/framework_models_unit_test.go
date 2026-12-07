@@ -10,16 +10,75 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/linode/linodego/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestResourceStableAttributesPreserveStateOnUpdate(t *testing.T) {
+	ctx := t.Context()
+	state := tfsdk.State{Raw: tftypes.NewValue(tftypes.String, "existing resource")}
+	for name, value := range map[string]string{
+		"created":  "2026-10-05T12:30:00Z",
+		"engine":   "valkey",
+		"platform": "rdbms-default",
+	} {
+		t.Run(name, func(t *testing.T) {
+			attribute := frameworkResourceSchema.Attributes[name].(schema.StringAttribute)
+			req := planmodifier.StringRequest{
+				State: state, StateValue: types.StringValue(value),
+				PlanValue: types.StringUnknown(), ConfigValue: types.StringNull(),
+			}
+			resp := planmodifier.StringResponse{PlanValue: req.PlanValue}
+			for _, modifier := range attribute.PlanModifiers {
+				modifier.PlanModifyString(ctx, req, &resp)
+				req.PlanValue = resp.PlanValue
+			}
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+			assert.Equal(t, types.StringValue(value), resp.PlanValue)
+		})
+	}
+
+	t.Run("encrypted", func(t *testing.T) {
+		attribute := frameworkResourceSchema.Attributes["encrypted"].(schema.BoolAttribute)
+		req := planmodifier.BoolRequest{
+			State: state, StateValue: types.BoolValue(true),
+			PlanValue: types.BoolUnknown(), ConfigValue: types.BoolNull(),
+		}
+		resp := planmodifier.BoolResponse{PlanValue: req.PlanValue}
+		for _, modifier := range attribute.PlanModifiers {
+			modifier.PlanModifyBool(ctx, req, &resp)
+			req.PlanValue = resp.PlanValue
+		}
+		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+		assert.Equal(t, types.BoolValue(true), resp.PlanValue)
+	})
+	t.Run("port", func(t *testing.T) {
+		attribute := frameworkResourceSchema.Attributes["port"].(schema.Int64Attribute)
+		req := planmodifier.Int64Request{
+			State: state, StateValue: types.Int64Value(6379),
+			PlanValue: types.Int64Unknown(), ConfigValue: types.Int64Null(),
+		}
+		resp := planmodifier.Int64Response{PlanValue: req.PlanValue}
+		for _, modifier := range attribute.PlanModifiers {
+			modifier.PlanModifyInt64(ctx, req, &resp)
+			req.PlanValue = resp.PlanValue
+		}
+		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+		assert.Equal(t, types.Int64Value(6379), resp.PlanValue)
+	})
+}
 
 func TestModel_FlattenAvailableRestoreTimes(t *testing.T) {
 	timestamp := time.Date(2026, time.October, 5, 12, 30, 0, 0, time.UTC)
@@ -229,6 +288,7 @@ func TestModel_Flatten(t *testing.T) {
 		},
 		AvailableRestoreTimes: []time.Time{restoreTime, created},
 		Port:                  6379,
+		Hosts:                 linodego.DatabaseHost{Standby: "standby.example.test"},
 		EngineConfig: linodego.ValkeyDatabaseEngineConfig{
 			BackupHour:                          linodego.Pointer(linodego.Pointer(1)),
 			BackupMinute:                        linodego.Pointer(linodego.Pointer(2)),
@@ -252,6 +312,7 @@ func TestModel_Flatten(t *testing.T) {
 	diags := model.Flatten(t.Context(), database, ssl, credentials, false)
 	require.False(t, diags.HasError(), "%v", diags)
 	assert.Equal(t, "123", model.ID.ValueString())
+	assert.Equal(t, "standby.example.test", model.HostStandby.ValueString())
 	assert.Equal(t, "valkey/8.1", model.EngineID.ValueString())
 	assert.Equal(t, "2026-10-05T11:30:00Z", model.ForkRestoreTime.ValueString())
 	assert.Equal(t, int64(456), model.ForkSource.ValueInt64())
@@ -282,6 +343,21 @@ func TestModel_Flatten(t *testing.T) {
 	var copied Model
 	copied.CopyFrom(&model, false)
 	assert.Equal(t, model, copied)
+
+	var resourceSchema resource.SchemaResponse
+	NewResource().Schema(t.Context(), resource.SchemaRequest{}, &resourceSchema)
+	require.False(t, resourceSchema.Diagnostics.HasError(), "%v", resourceSchema.Diagnostics)
+	resourceState := tfsdk.State{Schema: resourceSchema.Schema}
+	diags = resourceState.Set(t.Context(), &ResourceModel{
+		Model: model,
+		Timeouts: timeouts.Value{Object: types.ObjectNull(map[string]attr.Type{
+			"create": types.StringType, "update": types.StringType, "delete": types.StringType,
+		})},
+	})
+	require.False(t, diags.HasError(), "%v", diags)
+	datasourceState := tfsdk.State{Schema: frameworkDatasourceSchema}
+	diags = datasourceState.Set(t.Context(), &model)
+	require.False(t, diags.HasError(), "%v", diags)
 }
 
 func TestModel_FlattenPreservesKnownEngineConfig(t *testing.T) {

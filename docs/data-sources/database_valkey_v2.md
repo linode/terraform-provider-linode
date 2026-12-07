@@ -53,8 +53,6 @@ The `linode_database_valkey_v2` data source exports the following attributes:
 
 * `host_primary` - The primary host for the Managed Database.
 
-* `host_secondary` - The secondary host for the Managed Database. Deprecated; use `host_standby` instead.
-
 * `host_standby` - The standby host for the Managed Database.
 
 * `label` - A unique, user-defined string referring to the Managed Database.

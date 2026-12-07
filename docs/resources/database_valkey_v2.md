@@ -106,8 +106,6 @@ In addition to the arguments listed above, the following attributes are exported
 
 * `host_primary` - The primary host for the Managed Database.
 
-* `host_secondary` - The secondary host for the Managed Database. Deprecated; use `host_standby` instead.
-
 * `host_standby` - The standby host for the Managed Database.
 
 * `members` - A mapping of cluster members to their roles.

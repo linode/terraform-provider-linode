@@ -55,11 +55,6 @@ var frameworkDatasourceSchema = schema.Schema{
 			Computed:    true,
 			Description: "The primary host for the Managed Database.",
 		},
-		"host_secondary": schema.StringAttribute{
-			Computed:           true,
-			DeprecationMessage: "Use host_standby instead.",
-			Description:        "The secondary host for the Managed Database.",
-		},
 		"host_standby": schema.StringAttribute{
 			Computed:    true,
 			Description: "The standby host for the Managed Database.",
