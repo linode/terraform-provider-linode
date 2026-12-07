@@ -119,6 +119,9 @@ func TestAccResourceObjectKey_all_regions(t *testing.T) {
 	if keyClassesListed {
 		regions = classERegions.Slice()
 	}
+	if len(regions) == 0 {
+		t.Fatal("no object storage endpoint lists key class E")
+	}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },

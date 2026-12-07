@@ -184,7 +184,7 @@ func DeleteAllObjects(
 	}
 
 	tflog.Debug(ctx, fmt.Sprintf("Deleting all keys in the list: %v", objectsToDelete))
-	output, err := s3client.DeleteObjects(context.Background(), &s3.DeleteObjectsInput{
+	output, err := s3client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
 		Bucket:                    aws.String(bucketName),
 		Delete:                    &s3types.Delete{Objects: objectsToDelete},
 		BypassGovernanceRetention: &bypassRetention,
@@ -196,12 +196,13 @@ func DeleteAllObjects(
 	return deleteObjectsErr(output)
 }
 
-// deleteAllObjectVersions deletes all versions of a given object
-func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Client, bucket, prefix string, bypassRetention, ignoreNotFound bool) error {
+// DeleteAllObjectVersionsAndDeleteMarkers deletes every version and delete marker of key,
+// or of every object in the bucket when key is empty.
+func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Client, bucket, key string, bypassRetention, ignoreNotFound bool) error {
 	tflog.Debug(ctx, fmt.Sprintf("Deleting all versions and deletion marker in bucket '%s'", bucket))
 	paginator := s3.NewListObjectVersionsPaginator(client, &s3.ListObjectVersionsInput{
 		Bucket: aws.String(bucket),
-		Prefix: aws.String(prefix),
+		Prefix: aws.String(key),
 	})
 
 	var objectsToDelete []s3types.ObjectIdentifier
@@ -216,9 +217,13 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 				return err
 			}
 			tflog.Warn(ctx, fmt.Sprintf("Bucket or object does not exist: %v", err))
+			return nil
 		}
 
 		for _, version := range page.Versions {
+			if key != "" && aws.ToString(version.Key) != key {
+				continue
+			}
 			tflog.Debug(ctx, fmt.Sprintf("Adding version '%v' of object key '%v' into delete list", version.VersionId, version.Key))
 			objectsToDelete = append(
 				objectsToDelete,
@@ -229,6 +234,9 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 			)
 		}
 		for _, marker := range page.DeleteMarkers {
+			if key != "" && aws.ToString(marker.Key) != key {
+				continue
+			}
 			tflog.Debug(ctx, fmt.Sprintf("Adding delete marker '%v' of object key '%v' into delete list", marker.VersionId, marker.Key))
 			objectsToDelete = append(
 				objectsToDelete,
@@ -246,7 +254,7 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 
 	tflog.Debug(ctx, fmt.Sprintf("Delete all versions and delete markers in the list: %v", objectsToDelete))
 	output, err := client.DeleteObjects(
-		context.Background(),
+		ctx,
 		&s3.DeleteObjectsInput{
 			Bucket:                    aws.String(bucket),
 			Delete:                    &s3types.Delete{Objects: objectsToDelete},
@@ -263,10 +271,9 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 	return deleteObjectsErr(output)
 }
 
-// deleteObjectsErr reports the per-key failures that DeleteObjects returns
-// alongside a nil error.
+// deleteObjectsErr reports the per-key failures DeleteObjects returns with a nil error.
 func deleteObjectsErr(output *s3.DeleteObjectsOutput) error {
-	if output == nil || len(output.Errors) == 0 {
+	if len(output.Errors) == 0 {
 		return nil
 	}
 

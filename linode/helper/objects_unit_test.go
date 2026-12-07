@@ -19,10 +19,6 @@ func TestDeleteObjectsErr(t *testing.T) {
 		wantText []string
 	}{
 		{
-			name:   "nil output",
-			output: nil,
-		},
-		{
 			name: "all deleted",
 			output: &s3.DeleteObjectsOutput{
 				Deleted: []s3types.DeletedObject{{Key: aws.String("a.txt")}},
