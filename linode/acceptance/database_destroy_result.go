@@ -3,7 +3,7 @@ package acceptance
 import (
 	"fmt"
 
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 func checkDatabaseDestroyResult(id int, err error) error {
