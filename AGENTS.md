@@ -137,7 +137,7 @@ Common `statecheck` / `knownvalue` helpers:
 | `helper.KeepOrUpdateValue()` | Conditionally preserves known values during refresh |
 | `helper.FrameworkSafeInt64ToInt()` | Safe int64→int conversion with diagnostics |
 | `helper.MapSlice()` | Transforms slices with a mapping function |
-| `acceptance.GetRandomRegionWithCaps()` | Gets random region with required capabilities |
+| `acceptance.NewRegionSelector()` | Selects operational test regions with explicit capability, account-availability, site-type, and custom filters |
 | `acceptance.ExecuteTemplate()` | Renders HCL test templates |
 
 ## Common Workflows
@@ -151,13 +151,16 @@ Common `statecheck` / `knownvalue` helpers:
 6. Add `framework_resource_test.go` and/or `framework_datasource_test.go` with a `tmpl/` directory
 7. Add docs in `docs/resources/<resource>.md`
 
+**Documentation placement:**
+- Keep `README.md` limited to general, repository-wide information. Don't add resource- or test-specific details (for example, how to run or opt in to one resource's tests) unless they are high-value or truly necessary for most contributors. Put such details in the resource docs or in comments next to the code instead.
+
 **Debugging tests:**
 - `TF_LOG_PROVIDER=DEBUG` - Provider logging
 - `TF_LOG_PROVIDER_LINODE_REQUESTS=DEBUG` - API request logging
 
 ## Linode API Client
 
-Uses `github.com/linode/linodego/v2` client. Access via:
+Uses `github.com/linode/linodego/v3` client. Access via:
 - SDKv2: `meta.(*helper.ProviderMeta).Client`
 - Framework: `r.Meta.Client`
 

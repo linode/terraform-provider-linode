@@ -52,9 +52,13 @@ The following arguments are supported:
 
 * `restricted` - (optional) If true, this user will only have explicit permissions granted.
 
+Grant blocks can only be configured when `restricted = true`. When switching a user to unrestricted, remove all grant blocks. When switching back to restricted, the API starts the user with no grants; configure any required grants explicitly.
+
 * [`global_grants`](#global-grants) - (optional, Block) A structure containing the Account-level grants a User has. Referenced with an index (e.g. `global_grants.0.account_access`).
 
 The following arguments are sets of [entity grants](#entity-grants):
+
+Omitting all blocks for an entity grant set removes all grants of that type from the user.
 
 * `domain_grant` - (optional, Block Set) The domains the user has permissions access to. Set elements can't be referenced by index; use a `for` expression or `tolist(...)` to access them.
 
@@ -81,6 +85,8 @@ In addition to all the arguments above, the following attributes are exported.
 * `user_type` - The type of this user.
 
 * `tfa_enabled` - Whether the user has two-factor-authentication enabled.
+
+* `tfa_enforced` - Whether the account policy and exemptions require this user to use two-factor authentication. Read-only; manage exemptions with [`linode_account_tfa_optional_users`](account_tfa_optional_users.md). This does not indicate whether the user has configured 2FA.
 
 * `ssh_keys` - A list of the User's SSH keys.
 
