@@ -33,8 +33,8 @@ func (data *ObjectStorageEndpointModel) parseObjectStorageEndpoint(
 	data.S3Endpoint = types.StringPointerValue(endpoint.S3Endpoint)
 	data.SupportedKeyClasses = helper.StringSliceToFramework(
 		helper.StringAliasSliceToStringSlice(endpoint.SupportedKeyClasses))
-	data.Country = helper.StringOrNull(endpoint.Country)
-	data.RegionLabel = helper.StringOrNull(endpoint.RegionLabel)
+	data.Country = types.StringPointerValue(endpoint.Country)
+	data.RegionLabel = types.StringPointerValue(endpoint.RegionLabel)
 }
 
 func (model *ObjectStorageEndpointFilterModel) parseObjectStorageEndpoints(

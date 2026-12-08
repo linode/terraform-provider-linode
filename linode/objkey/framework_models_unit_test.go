@@ -82,7 +82,7 @@ func TestFlattenObjectStorageKeyClass(t *testing.T) {
 		Label:     "my-key",
 		AccessKey: "KVAKUTGBA4WTR2NSJQ81",
 		SecretKey: "[REDACTED]",
-		KeyClass:  linodego.ObjectStorageKeyClassIA,
+		KeyClass:  linodego.Pointer(linodego.ObjectStorageKeyClassIA),
 	}
 
 	data := ResourceModel{}

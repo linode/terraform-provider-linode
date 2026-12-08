@@ -15,11 +15,11 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/objendpoints/tmpl"
 )
 
-func stringExactOrNull(s string) knownvalue.Check {
-	if s == "" {
+func stringExactOrNull(s *string) knownvalue.Check {
+	if s == nil {
 		return knownvalue.Null()
 	}
-	return knownvalue.StringExact(s)
+	return knownvalue.StringExact(*s)
 }
 
 func TestAccDataSourceObjectStorageEndpoints_basic(t *testing.T) {

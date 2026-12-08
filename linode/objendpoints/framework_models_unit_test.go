@@ -18,8 +18,8 @@ func TestParseObjectStorageEndpoint_IAFields(t *testing.T) {
 		S3Endpoint:          &s3,
 		EndpointType:        "E0",
 		SupportedKeyClasses: []linodego.ObjectStorageKeyClass{"E", "IA"},
-		Country:             "us",
-		RegionLabel:         "Washington, DC",
+		Country:             linodego.Pointer("us"),
+		RegionLabel:         linodego.Pointer("Washington, DC"),
 	})
 
 	assert.Equal(t, []types.String{types.StringValue("E"), types.StringValue("IA")}, m.SupportedKeyClasses)
