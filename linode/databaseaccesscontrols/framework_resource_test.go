@@ -132,9 +132,7 @@ func TestAccResourceDatabaseAccessControls_Valkey(t *testing.T) {
 	client, err := acceptance.GetTestClient()
 	require.NoError(t, err)
 	engine, err := databaseshared.ResolveValidDBEngine(context.Background(), *client, string(linodego.DatabaseEngineTypeValkey))
-	if err != nil {
-		t.Fatalf("failed to get Valkey database engine version: %v", err)
-	}
+	require.NoErrorf(t, err, "failed to get Valkey database engine version: %v", err)
 
 	const resourceName = "linode_database_access_controls.foobar"
 	databaseLabel := acctest.RandomWithPrefix("tf_test")
