@@ -140,17 +140,15 @@ The following arguments are supported:
 
 **NOTE:** Nested fields are tagged as either **Block** (declared as `field { ... }`) or **Nested Attribute** (declared as `field = { ... }`). See the [Blocks vs. Nested Attributes](../guides/blocks_vs_nested_attributes.md) guide for details.
 
-* `engine_id` - (Required) The Managed Database engine in engine/version format. (e.g. `mysql`)
+* `label` - (Required) A unique, user-defined database label.
 
-* `label` - (Required) A unique, user-defined string referring to the Managed Database.
+* `engine_id` - (Required) The MySQL engine and version, such as `mysql/8`. The engine component cannot be changed to another database engine.
 
-* `region` - (Required) The region to use for the Managed Database.
+* `region` - (Required) The deployment region. Changing the region replaces the resource.
 
-* `type` - (Required) The Linode Instance type used for the nodes of the Managed Database.
+* `type` - (Required) The Managed Database plan type used for the cluster nodes.
 
-- - -
-
-* `allow_list` - (Optional) A list of IP addresses that can access the Managed Database. Each item can be a single IP address or a range in CIDR format. Use `linode_database_access_controls` to manage your allow list separately.
+* `allow_list` - (Optional) A list of IP addresses or CIDR ranges allowed to connect. If using `linode_database_access_controls`, do not also manage the same list through this resource.
 
 * `cluster_size` - (Optional) The number of Linode Instance nodes deployed to the Managed Database. (default `1`)
 
