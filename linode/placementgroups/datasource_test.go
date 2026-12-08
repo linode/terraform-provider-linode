@@ -3,12 +3,13 @@
 package placementgroups_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/placementgroups/tmpl"
 )
@@ -22,7 +23,14 @@ func TestAccDataSourcePlacementGroups_basic(t *testing.T) {
 
 	baseLabel := acctest.RandomWithPrefix("tf-test")
 
-	testRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityPlacementGroup}, "core")
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatalf("failed to get client: %s", err)
+	}
+	testRegion, err := acceptance.NewRegionSelector(context.Background(), client).
+		WithCapabilities(linodego.CapabilityPlacementGroup).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		t.Error(fmt.Errorf("failed to get region with PG capability: %w", err))
 	}

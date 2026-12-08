@@ -13,6 +13,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/accountlogin"
 	"github.com/linode/terraform-provider-linode/v4/linode/accountlogins"
 	"github.com/linode/terraform-provider-linode/v4/linode/accountsettings"
+	"github.com/linode/terraform-provider-linode/v4/linode/accounttfaoptionalusers"
 	"github.com/linode/terraform-provider-linode/v4/linode/accounttransfer"
 	"github.com/linode/terraform-provider-linode/v4/linode/backup"
 	"github.com/linode/terraform-provider-linode/v4/linode/childaccount"
@@ -21,6 +22,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/consumerimagesharegroupimageshares"
 	"github.com/linode/terraform-provider-linode/v4/linode/consumerimagesharegrouptoken"
 	"github.com/linode/terraform-provider-linode/v4/linode/consumerimagesharegrouptokens"
+	"github.com/linode/terraform-provider-linode/v4/linode/databaseaccesscontrols"
 	"github.com/linode/terraform-provider-linode/v4/linode/databaseengines"
 	"github.com/linode/terraform-provider-linode/v4/linode/databasemysqlconfig"
 	"github.com/linode/terraform-provider-linode/v4/linode/databasemysqlv2"
@@ -73,6 +75,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstream"
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreamhistory"
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreams"
+	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreamsquotas"
 	"github.com/linode/terraform-provider-linode/v4/linode/nb"
 	"github.com/linode/terraform-provider-linode/v4/linode/nbconfig"
 	"github.com/linode/terraform-provider-linode/v4/linode/nbconfigs"
@@ -262,6 +265,7 @@ func (p *FrameworkProvider) Schema(
 func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		accountsettings.NewResource,
+		accounttfaoptionalusers.NewResource,
 		firewall.NewResource,
 		firewalldevice.NewResource,
 		iamuser.NewResource,
@@ -300,6 +304,7 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		monitorlogsdestination.NewResource,
 		monitorlogsstream.NewResource,
 		monitoralertdefinition.NewResource,
+		databaseaccesscontrols.NewResource,
 	}
 }
 
@@ -352,6 +357,7 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		nbvpc.NewDataSource,
 		nbvpcs.NewDataSource,
 		accountsettings.NewDataSource,
+		accounttfaoptionalusers.NewDataSource,
 		accounttransfer.NewDataSource,
 		firewalls.NewDataSource,
 		kernels.NewDataSource,
@@ -409,6 +415,7 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		monitorlogsdestinations.NewDataSource,
 		monitorlogsstream.NewDataSource,
 		monitorlogsstreamhistory.NewDataSource,
+		monitorlogsstreamsquotas.NewDataSource,
 		monitorlogsstreams.NewDataSource,
 		monitoralertchannels.NewDataSource,
 		vpcdefaultranges.NewDataSource,

@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/linode/lkenodepool"
 )
@@ -630,6 +630,7 @@ func flattenLKEClusterControlPlane(controlPlane linodego.LKEClusterControlPlane,
 
 		flattenedACL := make(map[string]any)
 		flattenedACL["enabled"] = acl.Enabled
+		flattenedACL["revision_id"] = acl.RevisionID
 
 		if acl.Addresses != nil {
 			flattenedAddresses := map[string]any{
@@ -685,6 +686,10 @@ func expandACLOptions(aclOptions map[string]any) (*linodego.LKEClusterControlPla
 	if value, ok := aclOptions["enabled"]; ok {
 		v := value.(bool)
 		result.Enabled = &v
+	}
+
+	if value, ok := aclOptions["revision_id"]; ok {
+		result.RevisionID = value.(string)
 	}
 
 	if value, ok := aclOptions["addresses"]; ok {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/lke/tmpl"
 )
@@ -149,6 +149,7 @@ func TestAccDataSourceLKECluster_controlPlane(t *testing.T) {
 						resource.TestCheckResourceAttr(dataSourceClusterName, "control_plane.0.acl.0.enabled", "true"),
 						resource.TestCheckResourceAttr(dataSourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4),
 						resource.TestCheckResourceAttr(dataSourceClusterName, "control_plane.0.acl.0.addresses.0.ipv6.0", testIPv6),
+						resource.TestCheckResourceAttrSet(dataSourceClusterName, "control_plane.0.acl.0.revision_id"),
 						resource.TestCheckResourceAttrSet(dataSourceClusterName, "pools.0.id"),
 						resource.TestCheckResourceAttrSet(dataSourceClusterName, "kubeconfig"),
 					),
@@ -161,7 +162,15 @@ func TestAccDataSourceLKECluster_controlPlane(t *testing.T) {
 func TestAccDataSourceLKECluster_enterprise(t *testing.T) {
 	t.Parallel()
 
-	//enterpriseRegion, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{"Kubernetes Enterprise", "VPCs"}, "core")
+	//ctx := context.Background()
+	//client, err := acceptance.GetTestClient()
+	//if err != nil {
+	//	t.Fatal(err)
+	//}
+	//enterpriseRegion, err := acceptance.NewRegionSelector(ctx, client).
+	//	WithCapabilities("Kubernetes Enterprise", linodego.CapabilityVPCs).
+	//	WithSiteType("core").
+	//	Random()
 	//if err != nil {
 	//	t.Fatal(err)
 	//}

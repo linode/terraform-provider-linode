@@ -23,7 +23,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
@@ -78,7 +78,12 @@ func init() {
 		k8sVersionPrevious = k8sVersions[len(k8sVersions)-2]
 	}
 
-	region, err := acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{linodego.CapabilityLKE}, "core")
+	ctx := context.Background()
+	region, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLKE).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLKE).
+		Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -96,7 +101,10 @@ func init() {
 		k8sVersionEnterprise = enterpriseVersions[0].ID
 	}
 
-	enterpriseRegion, err = acceptance.GetRandomRegionWithCaps([]linodego.RegionCapability{"Kubernetes Enterprise", "VPCs"}, "core")
+	enterpriseRegion, err = acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities("Kubernetes Enterprise", linodego.CapabilityVPCs).
+		WithSiteType("core").
+		Random()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -333,7 +341,7 @@ func TestAccResourceLKECluster_k8sUpgrade(t *testing.T) {
 func TestAccResourceLKECluster_basicUpdates(t *testing.T) {
 	t.Parallel()
 
-	provider, providerMap := acceptance.CreateTestProvider()
+	provider, _ := acceptance.CreateTestProvider()
 
 	// We want to ensure that non-updated values are excluded from update requests
 	acceptance.ModifyProviderMeta(provider,
@@ -370,8 +378,12 @@ func TestAccResourceLKECluster_basicUpdates(t *testing.T) {
 		clusterName := acctest.RandomWithPrefix("tf_test")
 		newClusterName := acctest.RandomWithPrefix("tf_test")
 		resource.Test(t, resource.TestCase{
-			PreCheck:  func() { acceptance.PreCheck(t) },
-			Providers: providerMap,
+			PreCheck: func() { acceptance.PreCheck(t) },
+			ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
+				"linode": func() (tfprotov6.ProviderServer, error) {
+					return acceptance.ProtoV6CustomProviderFactories["linode"](nil, provider)
+				},
+			},
 			Steps: []resource.TestStep{
 				{
 					Config: tmpl.Basic(t, clusterName, k8sVersionLatest, testRegion),
@@ -575,6 +587,7 @@ func TestAccResourceLKECluster_autoScaler(t *testing.T) {
 }
 
 func TestAccResourceLKECluster_controlPlane(t *testing.T) {
+	acceptance.LongRunningTest(t)
 	t.Parallel()
 
 	acceptance.RunTestWithRetries(t, 2, func(t *acceptance.WrappedT) {
@@ -583,6 +596,11 @@ func TestAccResourceLKECluster_controlPlane(t *testing.T) {
 		testIPv6 := "2001:db8::/32"
 		testIPv4Updated := "203.0.113.1"
 		testIPv6Updated := "2001:db8:1234:abcd::/64"
+		testIPv4Final := "198.51.100.1"
+		testIPv6Final := "2001:db8:5678::/64"
+		revisionID := acctest.RandomWithPrefix("tf-test-rev")
+
+		var initialRevisionID string
 
 		resource.Test(t, resource.TestCase{
 			PreCheck:                 func() { acceptance.PreCheck(t) },
@@ -600,6 +618,12 @@ func TestAccResourceLKECluster_controlPlane(t *testing.T) {
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.enabled", "true"),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv6.0", testIPv6),
+						resource.TestCheckResourceAttrSet(resourceClusterName, "control_plane.0.acl.0.revision_id"),
+						func(s *terraform.State) error {
+							rs := s.RootModule().Resources[resourceClusterName]
+							initialRevisionID = rs.Primary.Attributes["control_plane.0.acl.0.revision_id"]
+							return nil
+						},
 					),
 				},
 				{
@@ -613,10 +637,33 @@ func TestAccResourceLKECluster_controlPlane(t *testing.T) {
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.enabled", "true"),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4Updated),
 						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv6.0", testIPv6Updated),
+						resource.TestCheckResourceAttrSet(resourceClusterName, "control_plane.0.acl.0.revision_id"),
+						func(s *terraform.State) error {
+							rs := s.RootModule().Resources[resourceClusterName]
+							revisionID := rs.Primary.Attributes["control_plane.0.acl.0.revision_id"]
+							if revisionID == initialRevisionID {
+								return fmt.Errorf("expected revision_id to change after ACL update, but it remained %q", revisionID)
+							}
+							return nil
+						},
 					),
 				},
 				{
-					Config: tmpl.ControlPlane(t, clusterName, k8sVersionLatest, testRegion, testIPv4Updated, testIPv6Updated, false, true),
+					Config: tmpl.ControlPlaneRevisionID(t, clusterName, k8sVersionLatest, testRegion, testIPv4Updated, testIPv6Updated, revisionID, true),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4Updated),
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.revision_id", revisionID),
+					),
+				},
+				{
+					Config: tmpl.ControlPlaneRevisionID(t, clusterName, k8sVersionLatest, testRegion, testIPv4Final, testIPv6Final, revisionID, true),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.addresses.0.ipv4.0", testIPv4Final),
+						resource.TestCheckResourceAttr(resourceClusterName, "control_plane.0.acl.0.revision_id", revisionID),
+					),
+				},
+				{
+					Config: tmpl.ControlPlaneRevisionID(t, clusterName, k8sVersionLatest, testRegion, testIPv4Final, testIPv6Final, revisionID, false),
 
 					// Expect a 400 response when attempting to disable HA
 					ExpectError: regexp.MustCompile("\\[400]"),
@@ -1295,9 +1342,16 @@ func TestAccResourceLKECluster_tierNoAccess(t *testing.T) {
 func TestAccResourceLKECluster_poolDiskEncryption(t *testing.T) {
 	t.Parallel()
 
-	diskEncryptionRegion, err := acceptance.GetRandomRegionWithCaps(
-		[]linodego.RegionCapability{linodego.CapabilityLKE, linodego.CapabilityDiskEncryption}, "core",
-	)
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Skipf("Skipping test: unable to get API client: %s", err)
+	}
+	diskEncryptionRegion, err := acceptance.NewRegionSelector(ctx, client).
+		WithCapabilities(linodego.CapabilityLKE, linodego.CapabilityDiskEncryption).
+		WithSiteType("core").
+		AvailableForAccount(ctx, linodego.CapabilityLKE).
+		Random()
 	if err != nil {
 		t.Skipf("Skipping test: no region with LKE and Disk Encryption capabilities: %s", err)
 	}

@@ -88,6 +88,7 @@ jobs:
 
       - name: Run Integration Tests
         run: |
+          set -o pipefail
           make TEST_SUITE="${{ env.TEST_SUITE }}" PARALLEL="$PARALLEL" test-int | go-junit-report -set-exit-code -iocopy -out $REPORT_FILENAME
         env:
           LINODE_TOKEN: ${{ env.LINODE_TOKEN }}
