@@ -105,7 +105,9 @@ func TestAccResourceObjectKey_all_regions(t *testing.T) {
 	classERegions := set.New[string](len(endpoints))
 	keyClassesListed := false
 	for _, endpoint := range endpoints {
-		allRegions.Insert(endpoint.Region)
+		if endpoint.EndpointType != linodego.ObjectStorageEndpointIA0 {
+			allRegions.Insert(endpoint.Region)
+		}
 		if len(endpoint.SupportedKeyClasses) > 0 {
 			keyClassesListed = true
 		}
@@ -222,15 +224,25 @@ func TestAccResourceObjectKey_update(t *testing.T) {
 func TestAccResourceObjectKey_iaExplicitClass(t *testing.T) {
 	t.Parallel()
 
-	endpoint := acceptance.GetRandomObjectStorageEndpointOrSkip(t, linodego.ObjectStorageEndpointIA0)
-	testObjectKeyIA(t, endpoint.Region, string(linodego.ObjectStorageKeyClassIA))
+	testObjectKeyIA(t, iaEndpointOrSkip(t).Region, string(linodego.ObjectStorageKeyClassIA))
 }
 
 func TestAccResourceObjectKey_iaInferredClass(t *testing.T) {
 	t.Parallel()
 
+	testObjectKeyIA(t, iaEndpointOrSkip(t).Region, "")
+}
+
+// iaEndpointOrSkip skips t unless an IA0 endpoint lists key class IA. An account with the IA API
+// flag off can still list IA0 endpoints, but its keys carry no key_class.
+func iaEndpointOrSkip(t *testing.T) linodego.ObjectStorageEndpoint {
+	t.Helper()
+
 	endpoint := acceptance.GetRandomObjectStorageEndpointOrSkip(t, linodego.ObjectStorageEndpointIA0)
-	testObjectKeyIA(t, endpoint.Region, "")
+	if !slices.Contains(endpoint.SupportedKeyClasses, linodego.ObjectStorageKeyClassIA) {
+		t.Skip("skipping: the IA0 endpoint does not list key class IA")
+	}
+	return endpoint
 }
 
 // testObjectKeyIA creates a key in an IA0 region, with keyClass left out of the config when empty.

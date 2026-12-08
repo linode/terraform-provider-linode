@@ -220,32 +220,7 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 			return nil
 		}
 
-		for _, version := range page.Versions {
-			if key != "" && aws.ToString(version.Key) != key {
-				continue
-			}
-			tflog.Debug(ctx, fmt.Sprintf("Adding version '%v' of object key '%v' into delete list", version.VersionId, version.Key))
-			objectsToDelete = append(
-				objectsToDelete,
-				s3types.ObjectIdentifier{
-					Key:       version.Key,
-					VersionId: version.VersionId,
-				},
-			)
-		}
-		for _, marker := range page.DeleteMarkers {
-			if key != "" && aws.ToString(marker.Key) != key {
-				continue
-			}
-			tflog.Debug(ctx, fmt.Sprintf("Adding delete marker '%v' of object key '%v' into delete list", marker.VersionId, marker.Key))
-			objectsToDelete = append(
-				objectsToDelete,
-				s3types.ObjectIdentifier{
-					Key:       marker.Key,
-					VersionId: marker.VersionId,
-				},
-			)
-		}
+		objectsToDelete = append(objectsToDelete, versionsOfKey(page, key)...)
 	}
 
 	if len(objectsToDelete) == 0 {
@@ -269,6 +244,24 @@ func DeleteAllObjectVersionsAndDeleteMarkers(ctx context.Context, client *s3.Cli
 		return nil
 	}
 	return deleteObjectsErr(output)
+}
+
+// versionsOfKey returns the versions and delete markers in page whose key equals key, or all of
+// them when key is empty. ListObjectVersions filters by prefix, so page also holds keys such as
+// "logs/a.bak" when key is "logs/a".
+func versionsOfKey(page *s3.ListObjectVersionsOutput, key string) []s3types.ObjectIdentifier {
+	var objects []s3types.ObjectIdentifier
+	for _, version := range page.Versions {
+		if key == "" || aws.ToString(version.Key) == key {
+			objects = append(objects, s3types.ObjectIdentifier{Key: version.Key, VersionId: version.VersionId})
+		}
+	}
+	for _, marker := range page.DeleteMarkers {
+		if key == "" || aws.ToString(marker.Key) == key {
+			objects = append(objects, s3types.ObjectIdentifier{Key: marker.Key, VersionId: marker.VersionId})
+		}
+	}
+	return objects
 }
 
 // deleteObjectsErr reports the per-key failures DeleteObjects returns with a nil error.
