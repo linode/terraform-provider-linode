@@ -24,6 +24,10 @@ resource "linode_database_mysql_v2" "foobar" {
 }
 ```
 
+The `type` is a Managed Database plan. Use the [`linode_database_engines`](../data-sources/database_engines.md)
+data source and the Linode API to confirm engine IDs, plan types, and region
+availability for your account.
+
 Creating a simple MySQL database that allows connections from all IPv4 addresses:
 
 ```hcl
@@ -285,6 +289,14 @@ The following arguments are supported in the `private_network` specification blo
 * `subnet_id` - (Required) The ID of the VPC subnet to restrict access to this database using.
 
 * `public_access` - (Optional) Set to `true` to allow clients outside the VPC to connect to the database using a public IP address. (Default `false`)
+
+## Timeouts
+
+The `timeouts` block allows you to specify [timeouts](https://developer.hashicorp.com/terraform/language/resources/syntax#operation-timeouts) for certain actions:
+
+* `create` - (Defaults to 60 mins) Used when creating the database, including readiness waits and initial configuration.
+* `update` - (Defaults to 60 mins) Used when updating the database, including suspension, resumption, and readiness waits.
+* `delete` - (Defaults to 5 mins) Used when deleting the database.
 
 ## Import
 
