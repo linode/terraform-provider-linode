@@ -130,9 +130,7 @@ func TestAccResourceDatabaseAccessControls_Valkey(t *testing.T) {
 	t.Parallel()
 
 	client, err := acceptance.GetTestClient()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	engine, err := databaseshared.ResolveValidDBEngine(context.Background(), *client, string(linodego.DatabaseEngineTypeValkey))
 	if err != nil {
 		t.Fatalf("failed to get Valkey database engine version: %v", err)
