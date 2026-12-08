@@ -69,7 +69,7 @@ type Model struct {
 }
 
 func (m *Model) Refresh(ctx context.Context, client *linodego.Client, dbID int, preserveKnown bool) diag.Diagnostics {
-	tflog.SetField(ctx, "id", dbID)
+	ctx = tflog.SetField(ctx, "id", dbID)
 	tflog.Debug(ctx, "Refreshing the Valkey database")
 
 	db, err := client.GetValkeyDatabase(ctx, dbID)

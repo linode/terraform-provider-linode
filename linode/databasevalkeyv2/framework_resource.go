@@ -147,6 +147,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx = populateLogAttributes(ctx, data)
 	if helper.FrameworkAttemptRemoveResourceForEmptyID(ctx, data.ID, resp) {
 		return
 	}
@@ -195,6 +196,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
+	ctx = populateLogAttributes(ctx, state)
 	client := r.Meta.Client
 	if err := databaseshared.ReconcileSuspensionSync(
 		ctx,
@@ -345,6 +347,7 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 	}
 	ctx, cancel := context.WithTimeout(ctx, deleteTimeout)
 	defer cancel()
+	ctx = populateLogAttributes(ctx, data)
 
 	id := helper.FrameworkSafeStringToInt(data.ID.ValueString(), &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
@@ -355,4 +358,8 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 			resp.Diagnostics.AddError("Failed to delete Valkey database", err.Error())
 		}
 	}
+}
+
+func populateLogAttributes(ctx context.Context, data ResourceModel) context.Context {
+	return tflog.SetField(ctx, "id", data.ID)
 }
