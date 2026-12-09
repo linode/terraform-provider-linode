@@ -56,16 +56,13 @@ func TestCaseInsensitiveSet(t *testing.T) {
 			expected: types.SetUnknown(types.StringType),
 		},
 		{
-			name:  "unknown planned element remains unchanged",
+			name:  "unknown planned element makes the set unknown",
 			state: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo")}),
 			plan: types.SetValueMust(types.StringType, []attr.Value{
 				types.StringValue("fOO"),
 				types.StringUnknown(),
 			}),
-			expected: types.SetValueMust(types.StringType, []attr.Value{
-				types.StringValue("fOO"),
-				types.StringUnknown(),
-			}),
+			expected: types.SetUnknown(types.StringType),
 		},
 		{
 			name:     "null state leaves plan unchanged",
@@ -100,5 +97,48 @@ func TestCaseInsensitiveSet(t *testing.T) {
 				t.Fatalf("output plan %s does not equal expected plan %s", resp.PlanValue, testCase.expected)
 			}
 		})
+	}
+}
+
+func TestCaseInsensitiveSet_UnknownElementResolvesAcrossPlanningPasses(t *testing.T) {
+	ctx := context.Background()
+	state := types.SetValueMust(
+		types.StringType,
+		[]attr.Value{types.StringValue("foo"), types.StringValue("bar")},
+	)
+	initialPlan := types.SetValueMust(
+		types.StringType,
+		[]attr.Value{types.StringValue("fOO"), types.StringUnknown()},
+	)
+
+	modifier := setplanmodifiers.CaseInsensitiveSet()
+	initialResp := planmodifier.SetResponse{PlanValue: initialPlan}
+	modifier.PlanModifySet(ctx, planmodifier.SetRequest{
+		StateValue: state,
+		PlanValue:  initialPlan,
+	}, &initialResp)
+
+	if initialResp.Diagnostics.HasError() {
+		t.Fatalf("got error modifying initial plan: %v", initialResp.Diagnostics.Errors())
+	}
+	if !initialResp.PlanValue.IsUnknown() {
+		t.Fatalf("expected initial plan to become wholly unknown, got %s", initialResp.PlanValue)
+	}
+
+	resolvedPlan := types.SetValueMust(
+		types.StringType,
+		[]attr.Value{types.StringValue("fOO"), types.StringValue("bar")},
+	)
+	resolvedResp := planmodifier.SetResponse{PlanValue: resolvedPlan}
+	modifier.PlanModifySet(ctx, planmodifier.SetRequest{
+		StateValue: state,
+		PlanValue:  resolvedPlan,
+	}, &resolvedResp)
+
+	if resolvedResp.Diagnostics.HasError() {
+		t.Fatalf("got error modifying resolved plan: %v", resolvedResp.Diagnostics.Errors())
+	}
+	if !resolvedResp.PlanValue.Equal(state) {
+		t.Fatalf("expected resolved plan to use state %s, got %s", state, resolvedResp.PlanValue)
 	}
 }

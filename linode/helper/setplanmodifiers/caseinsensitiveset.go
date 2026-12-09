@@ -34,6 +34,11 @@ func (d *caseInsensitiveSetPlanModifier) PlanModifySet(ctx context.Context, req 
 		return
 	}
 
+	if containsUnknownElement(req.PlanValue) {
+		resp.PlanValue = types.SetUnknown(req.PlanValue.ElementType(ctx))
+		return
+	}
+
 	planned, ok := lowercaseElements(req.PlanValue)
 	if !ok {
 		return
@@ -47,6 +52,15 @@ func (d *caseInsensitiveSetPlanModifier) PlanModifySet(ctx context.Context, req 
 	if planned.Equal(prior) {
 		resp.PlanValue = req.StateValue
 	}
+}
+
+func containsUnknownElement(tfSet types.Set) bool {
+	for _, elem := range tfSet.Elements() {
+		if elem.IsUnknown() {
+			return true
+		}
+	}
+	return false
 }
 
 func lowercaseElements(tfSet types.Set) (*set.Set[string], bool) {
