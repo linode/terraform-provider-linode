@@ -27,6 +27,11 @@ func UpdatesTagsCaseChange(t testing.TB, volume, region string) string {
 		"volume_updates_tags_case_change", TemplateData{Label: volume, Region: region})
 }
 
+func UpdatesTagsCaseChangeAndAdd(t testing.TB, volume, region string) string {
+	return acceptance.ExecuteTemplate(t,
+		"volume_updates_tags_case_change_and_add", TemplateData{Label: volume, Region: region})
+}
+
 func Resized(t testing.TB, volume, region string) string {
 	return acceptance.ExecuteTemplate(t,
 		"volume_resized", TemplateData{Label: volume, Region: region})
