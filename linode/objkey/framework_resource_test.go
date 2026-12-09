@@ -22,6 +22,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/linode/objkey/tmpl"
+	"github.com/stretchr/testify/require"
 )
 
 var testRegion string
@@ -97,9 +98,7 @@ func TestAccResourceObjectKey_all_regions(t *testing.T) {
 	client := acceptance.GetFrameworkTestClient(t, []helper.HTTPClientModifier{})
 
 	endpoints, err := client.ListObjectStorageEndpoints(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	allRegions := set.New[string](len(endpoints))
 	classERegions := set.New[string](len(endpoints))
@@ -121,9 +120,7 @@ func TestAccResourceObjectKey_all_regions(t *testing.T) {
 	if keyClassesListed {
 		regions = classERegions.Slice()
 	}
-	if len(regions) == 0 {
-		t.Fatal("no object storage endpoint lists key class E")
-	}
+	require.NotEmpty(t, regions, "no object storage endpoint lists key class E")
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },

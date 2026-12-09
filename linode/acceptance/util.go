@@ -652,9 +652,7 @@ func GetRandomObjectStorageEndpointOrSkip(
 	if errors.Is(err, errNoObjectStorageEndpoint) {
 		t.Skipf("skipping: the account lists no %s object storage endpoint", endpointType)
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	return *endpoint
 }

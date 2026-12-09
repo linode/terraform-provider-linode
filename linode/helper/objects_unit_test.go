@@ -4,12 +4,12 @@ package helper
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	aws "github.com/aws/aws-sdk-go-v2/aws"
 	s3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDeleteObjectsErr(t *testing.T) {
@@ -42,13 +42,13 @@ func TestDeleteObjectsErr(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := deleteObjectsErr(tt.output)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("deleteObjectsErr(%+v) = %v, want error %t", tt.output, err, tt.wantErr)
+			if !tt.wantErr {
+				require.NoError(t, err)
+				return
 			}
+			require.Error(t, err)
 			for _, want := range tt.wantText {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("deleteObjectsErr(%+v) = %q, want it to contain %q", tt.output, err, want)
-				}
+				require.ErrorContains(t, err, want)
 			}
 		})
 	}
