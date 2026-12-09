@@ -213,6 +213,8 @@ github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
 github.com/kr/text v0.2.0/go.mod h1:eLer722TekiGuMkidMxC/pM04lWEeraHUUmBw8l2grE=
 github.com/linode/linodego/k8s v1.27.0 h1:T4d26/pGuNsLrAszzKreyNUgngfPvik10c0o/Wz2fzs=
 github.com/linode/linodego/k8s v1.27.0/go.mod h1:oQK1sR6SfFT9O1UDhF61yBI/U0KDaHAKVUMtsIn1UmQ=
+github.com/linode/linodego/v3 v3.0.2-0.20261209153857-27d4c9ae2926 h1:EIirqwMBxtCBjJS5AcPegrPbILUVjv8tTDjNGNnJYJ0=
+github.com/linode/linodego/v3 v3.0.2-0.20261209153857-27d4c9ae2926/go.mod h1:H6VYu2X5q9Sl+F8wm8HEQwH3+GrXBjGNCZLGNplRMAc=
 github.com/mattn/go-colorable v0.1.9/go.mod h1:u6P/XSegPjTcexA+o6vUJrdnUu04hMope9wVRipJSqc=
 github.com/mattn/go-colorable v0.1.12/go.mod h1:u5H1YNBxpqRaxsYJYSkiCWKzEfiAb1Gb520KVy5xxl4=
 github.com/mattn/go-colorable v0.1.14 h1:9A9LHSqF/7dyVVX6g0U9cwm9pG3kP9gSzcuIPHPsaIE=
@@ -239,8 +241,6 @@ github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee h1:W5t00kpgFd
 github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
-github.com/mvisinti/linodego/v3 v3.0.0-20261208180410-5bd732e4c27a h1:8NSiEKi99wS7V1Ha8Uem7gLpJw0DWjUCCBIbf3w3Mkg=
-github.com/mvisinti/linodego/v3 v3.0.0-20261208180410-5bd732e4c27a/go.mod h1:H6VYu2X5q9Sl+F8wm8HEQwH3+GrXBjGNCZLGNplRMAc=
 github.com/oklog/run v1.2.0 h1:O8x3yXwah4A73hJdlrwo/2X6J62gE5qTMusH0dvz60E=
 github.com/oklog/run v1.2.0/go.mod h1:mgDbKRSwPhJfesJ4PntqFUbKQRZ50NgmZTSPlFA0YFk=
 github.com/pjbgf/sha1cd v0.3.2 h1:a9wb0bp1oC2TGwStyn0Umc/IGKQnEgF0vVaZ8QF8eo4=
