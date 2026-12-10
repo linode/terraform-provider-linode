@@ -288,10 +288,27 @@ func (r *Resource) updateAddresses(
 		return diags
 	}
 
-	headroom, d := r.addressHeadroom(ctx, len(stateAddrs))
+	limit, d := r.addressLimit(ctx)
 	diags.Append(d...)
+	if diags.HasError() {
+		return diags
+	}
 
-	ops := planAddressOps(toAdd, toRemove, headroom)
+	// Reject before any mutation. A final count above the limit can never be
+	// satisfied, and applying the operations first would remove working
+	// addresses before the limit is hit.
+	if len(planAddrs) > limit {
+		diags.AddError(
+			fmt.Sprintf("Too many addresses for NAT Gateway (%d).", id),
+			fmt.Sprintf(
+				"The NAT Gateway supports at most %d reserved addresses, but %d were configured.",
+				limit, len(planAddrs),
+			),
+		)
+		return diags
+	}
+
+	ops := planAddressOps(toAdd, toRemove, max(limit-len(stateAddrs), 0))
 
 	applied := make([]addressOp, 0, len(ops))
 	for _, op := range ops {
@@ -309,24 +326,23 @@ func (r *Resource) updateAddresses(
 	return diags
 }
 
-// addressHeadroom returns how many additional addresses may be assigned to a
-// NAT Gateway that currently has assigned addresses. If the settings cannot be
-// read, zero is returned so the gateway is treated as being at its limit.
-func (r *Resource) addressHeadroom(ctx context.Context, assigned int) (int, diag.Diagnostics) {
+// addressLimit returns the maximum number of reserved addresses allowed per
+// NAT Gateway. An error is returned if the settings cannot be read, because the
+// requested address count cannot be validated without the limit.
+func (r *Resource) addressLimit(ctx context.Context) (int, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	tflog.Debug(ctx, "client.NATGatewayGetSettings(...)")
 	settings, err := r.Meta.Client.NATGatewayGetSettings(ctx)
 	if err != nil {
-		diags.AddWarning(
+		diags.AddError(
 			"Failed to read NAT Gateway settings.",
-			"Address changes will be applied one slot at a time because the maximum number "+
-				"of reserved addresses per NAT Gateway could not be determined: "+err.Error(),
+			"The maximum number of reserved addresses per NAT Gateway could not be determined: "+err.Error(),
 		)
 		return 0, diags
 	}
 
-	return max(settings.MaximumReservedAddressesPerNATGateway-assigned, 0), diags
+	return settings.MaximumReservedAddressesPerNATGateway, diags
 }
 
 // planAddressOps orders the pending address changes so the limit on reserved
@@ -347,8 +363,9 @@ func planAddressOps(toAdd, toRemove []string, headroom int) []addressOp {
 			toRemove = toRemove[1:]
 			headroom++
 		default:
-			// No headroom and nothing left to remove. Attempt the addition
-			// anyway so the API reports the limit to the user.
+			// No headroom and nothing left to remove. updateAddresses validates
+			// the final count first, so this is only reached by direct callers;
+			// the addition is still attempted so the API reports the limit.
 			ops = append(ops, addressOp{address: toAdd[0], add: true})
 			toAdd = toAdd[1:]
 		}

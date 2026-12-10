@@ -198,7 +198,7 @@ func TestAccDataSourceVPCSubnets_natgateway(t *testing.T) {
 		WithSiteType("core").
 		Random()
 	if err != nil {
-		log.Fatal(fmt.Errorf("Error getting region: %s", err))
+		t.Fatalf("Error getting region: %s", err)
 	}
 
 	resource.Test(t, resource.TestCase{

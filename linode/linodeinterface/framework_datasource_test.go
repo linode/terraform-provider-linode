@@ -4,8 +4,6 @@ package linodeinterface_test
 
 import (
 	"context"
-	"fmt"
-	"log"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
@@ -62,7 +60,7 @@ func TestAccDataSourceLinodeInterface_vpc_natgateway(t *testing.T) {
 		WithSiteType("core").
 		Random()
 	if err != nil {
-		log.Fatal(fmt.Errorf("Error getting region: %s", err))
+		t.Fatalf("Error getting region: %s", err)
 	}
 
 	// Build a fresh path per check: tfjsonpath.Path.AtMapKey appends to a shared slice.
