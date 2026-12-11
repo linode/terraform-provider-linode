@@ -993,7 +993,7 @@ func changeInstanceType(
 	if instance, err = client.WaitForInstanceStatus(
 		ctx, instance.ID, linodego.InstanceOffline,
 	); err != nil {
-		return nil, fmt.Errorf("Error waiting for Instance %d to enter offline state: %s", instance.ID, err)
+		return nil, fmt.Errorf("Error waiting for Instance %d to enter offline state: %s", instanceID, err)
 	}
 
 	// Sometimes the API falls behind on updating the disk info, let's make sure it has updated
