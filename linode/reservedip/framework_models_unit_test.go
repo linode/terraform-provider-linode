@@ -87,6 +87,21 @@ func TestFlattenReservedIP_NilTags_PreservesKnownState(t *testing.T) {
 	assert.Equal(t, existing, m.Tags)
 }
 
+func TestFlattenReservedIP_PreservesKnownTagCasing(t *testing.T) {
+	ctx := context.Background()
+	ip := testReservedIP
+	ip.Tags = []string{"tf-test"}
+
+	planned, diags := types.SetValueFrom(ctx, types.StringType, []string{"TF-TEST"})
+	require.False(t, diags.HasError())
+	m := &ResourceModel{Tags: planned}
+
+	diags = m.flatten(ctx, ip, true)
+	require.False(t, diags.HasError(), diags.Errors())
+
+	assert.Equal(t, planned, m.Tags)
+}
+
 func TestFlattenReservedIP_WithVPCNAT(t *testing.T) {
 	ctx := context.Background()
 	ip := testReservedIP

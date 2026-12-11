@@ -11,7 +11,10 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/volume/tmpl"
@@ -148,6 +151,24 @@ func TestAccResourceVolume_update(t *testing.T) {
 			{
 				// Expect no changes on tags case changed
 				Config:   tmpl.UpdatesTagsCaseChange(t, volumeName, testRegion),
+				PlanOnly: true,
+			},
+			{
+				Config: tmpl.UpdatesTagsCaseChangeAndAdd(t, volumeName, testRegion),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("tags"),
+						knownvalue.SetExact([]knownvalue.Check{
+							knownvalue.StringExact("tf_tEst"),
+							knownvalue.StringExact("tf_test_2"),
+							knownvalue.StringExact("new_tag"),
+						}),
+					),
+				},
+			},
+			{
+				Config:   tmpl.UpdatesTagsCaseChangeAndAdd(t, volumeName, testRegion),
 				PlanOnly: true,
 			},
 		},

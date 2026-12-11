@@ -58,7 +58,7 @@ func (m *ResourceModel) flatten(
 	if ip.Tags != nil {
 		tags, tagDiags := types.SetValueFrom(ctx, types.StringType, ip.Tags)
 		diags.Append(tagDiags...)
-		m.Tags = tags
+		m.Tags = helper.KeepOrUpdateValue(m.Tags, tags, preserveKnown)
 	} else if m.Tags.IsNull() || m.Tags.IsUnknown() {
 		m.Tags = types.SetValueMust(types.StringType, []attr.Value{})
 	}
