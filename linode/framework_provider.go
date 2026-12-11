@@ -88,6 +88,14 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/networkingipassignment"
 	"github.com/linode/terraform-provider-linode/v4/linode/networkingips"
 	"github.com/linode/terraform-provider-linode/v4/linode/networktransferprices"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsfilesystem"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsfilesystemaccesspolicy"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsfilesystems"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsquota"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsquotas"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsspace"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsspaceaccesspolicy"
+	"github.com/linode/terraform-provider-linode/v4/linode/nfsspaces"
 	"github.com/linode/terraform-provider-linode/v4/linode/obj"
 	"github.com/linode/terraform-provider-linode/v4/linode/objbucket"
 	"github.com/linode/terraform-provider-linode/v4/linode/objendpoints"
@@ -304,6 +312,11 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		monitorlogsdestination.NewResource,
 		monitorlogsstream.NewResource,
 		monitoralertdefinition.NewResource,
+		nfsquota.NewResource,
+		nfsspace.NewResource,
+		nfsfilesystem.NewResource,
+		nfsspaceaccesspolicy.NewResource,
+		nfsfilesystemaccesspolicy.NewResource,
 		databaseaccesscontrols.NewResource,
 	}
 }
@@ -404,6 +417,12 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		consumerimagesharegroup.NewDataSource,
 		consumerimagesharegroupimageshares.NewDataSource,
 		monitoralertdefinition.NewDataSource,
+		nfsspace.NewDataSource,
+		nfsspaces.NewDataSource,
+		nfsfilesystem.NewDataSource,
+		nfsfilesystems.NewDataSource,
+		nfsspaceaccesspolicy.NewDataSource,
+		nfsfilesystemaccesspolicy.NewDataSource,
 		monitoralertdefinitions.NewDataSource,
 		monitoralertdefinitionentities.NewDataSource,
 		lkenodepool.NewDataSource,
@@ -419,5 +438,7 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		monitorlogsstreams.NewDataSource,
 		monitoralertchannels.NewDataSource,
 		vpcdefaultranges.NewDataSource,
+		nfsquota.NewDataSource,
+		nfsquotas.NewDataSource,
 	}
 }
