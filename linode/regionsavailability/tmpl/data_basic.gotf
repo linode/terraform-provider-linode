@@ -1,0 +1,10 @@
+{{ define "regions_availability_data_basic" }}
+
+data "linode_regions_availability" "test" {
+  filter {
+    name   = "region"
+    values = ["us-east"]
+  }
+}
+
+{{ end }}
