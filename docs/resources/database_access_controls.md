@@ -9,6 +9,8 @@ description: |-
 Manages the access control for a Linode Database. Only one `linode_database_access_controls` resource should be defined per-database.
 For more information, see the Linode APIv4 docs for [MySQL](https://techdocs.akamai.com/linode-api/reference/put-databases-mysql-instance) and [PostgreSQL](https://techdocs.akamai.com/linode-api/reference/put-databases-postgre-sql-instance).
 
+Manage a database's allow list either through this resource or through the database resource, not both. Both resources update the same list and can overwrite each other's changes.
+
 ## Example Usage
 
 Grant a Linode access to a database:

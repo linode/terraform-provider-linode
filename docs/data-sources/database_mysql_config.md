@@ -21,6 +21,8 @@ data "linode_database_mysql_config" "my-db-config" {}
 
 The `linode_database_mysql_config` data source exports the following attributes:
 
+* `id` - A provider-generated identifier derived from the configuration options catalog. It can change when the catalog changes; it is not a database ID.
+
 **NOTE:** Nested fields are tagged as either **Block** (declared as `field { ... }`) or **Nested Attribute** (declared as `field = { ... }`). See the [Blocks vs. Nested Attributes](../guides/blocks_vs_nested_attributes.md) guide for details.
 
 * [`binlog_retention_period`](#binlog_retention_period) - (Read-Only Object List) The minimum amount of time in seconds to keep binlog entries before deletion. This may be extended for services that require binlog entries for longer than the default for example if using the MySQL Debezium Kafka connector. Referenced with an index (e.g. `binlog_retention_period[0].description`).
