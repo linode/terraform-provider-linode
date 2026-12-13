@@ -153,9 +153,7 @@ func deleteValkeyDatabaseAndWait(t *testing.T, databaseID int) {
 		if linodego.IsNotFound(err) {
 			return
 		}
-		if err != nil {
-			t.Fatalf("failed to verify deletion of Valkey database %d: %v", databaseID, err)
-		}
+		require.NoErrorf(t, err, "failed to verify deletion of Valkey database %d: %v", databaseID, err)
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():
