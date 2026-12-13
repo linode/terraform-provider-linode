@@ -109,9 +109,7 @@ func waitForValkeySnapshot(t *testing.T, label string) {
 	t.Helper()
 
 	client, err := acceptance.GetTestClient()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
