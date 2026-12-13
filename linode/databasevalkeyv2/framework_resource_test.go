@@ -137,9 +137,7 @@ func deleteValkeyDatabaseAndWait(t *testing.T, databaseID int) {
 	t.Helper()
 
 	client, err := acceptance.GetTestClient()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	if err := client.DeleteValkeyDatabase(ctx, databaseID); err != nil {
