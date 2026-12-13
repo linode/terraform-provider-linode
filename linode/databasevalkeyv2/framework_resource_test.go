@@ -74,9 +74,7 @@ func init() {
 
 func valkeyPreCheck(t *testing.T) {
 	acceptance.PreCheck(t)
-	if valkeyAvailabilityError != nil {
-		t.Fatalf("failed to initialize Valkey acceptance tests: %v", valkeyAvailabilityError)
-	}
+	require.NoErrorf(t, valkeyAvailabilityError, "failed to initialize Valkey acceptance tests: %v", valkeyAvailabilityError)
 }
 
 func valkeyVPCPreCheck(t *testing.T) {
