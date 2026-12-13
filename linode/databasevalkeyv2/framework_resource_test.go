@@ -117,9 +117,7 @@ func waitForValkeySnapshot(t *testing.T, label string) {
 
 	for {
 		databases, err := client.ListValkeyDatabases(ctx, &linodego.ListOptions{})
-		if err != nil {
-			t.Fatalf("failed to list Valkey databases while waiting for snapshots: %v", err)
-		}
+		require.NoErrorf(t, err, "failed to list Valkey databases while waiting for snapshots: %v", err)
 		for _, database := range databases {
 			if database.Label == label && len(database.AvailableRestoreTimes) > 0 {
 				return
