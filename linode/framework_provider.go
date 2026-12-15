@@ -29,6 +29,8 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/databasepostgresqlconfig"
 	"github.com/linode/terraform-provider-linode/v4/linode/databasepostgresqlv2"
 	"github.com/linode/terraform-provider-linode/v4/linode/databases"
+	"github.com/linode/terraform-provider-linode/v4/linode/databasevalkeyconfig"
+	"github.com/linode/terraform-provider-linode/v4/linode/databasevalkeyv2"
 	"github.com/linode/terraform-provider-linode/v4/linode/domain"
 	"github.com/linode/terraform-provider-linode/v4/linode/domainrecord"
 	"github.com/linode/terraform-provider-linode/v4/linode/domains"
@@ -76,6 +78,13 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreamhistory"
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreams"
 	"github.com/linode/terraform-provider-linode/v4/linode/monitorlogsstreamsquotas"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgateway"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgatewayaddress"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgatewayaddresses"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgatewayinterfaces"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgateways"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgatewaysettings"
+	"github.com/linode/terraform-provider-linode/v4/linode/natgatewaytypes"
 	"github.com/linode/terraform-provider-linode/v4/linode/nb"
 	"github.com/linode/terraform-provider-linode/v4/linode/nbconfig"
 	"github.com/linode/terraform-provider-linode/v4/linode/nbconfigs"
@@ -292,6 +301,7 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		vpc.NewResource,
 		vpcsubnet.NewResource,
 		databasepostgresqlv2.NewResource,
+		databasevalkeyv2.NewResource,
 		networkingip.NewResource,
 		networkingipassignment.NewResource,
 		obj.NewResource,
@@ -305,6 +315,7 @@ func (p *FrameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		monitorlogsstream.NewResource,
 		monitoralertdefinition.NewResource,
 		databaseaccesscontrols.NewResource,
+		natgateway.NewResource,
 	}
 }
 
@@ -384,6 +395,8 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		networkingips.NewDataSource,
 		databasemysqlv2.NewDataSource,
 		databasepostgresqlv2.NewDataSource,
+		databasevalkeyv2.NewDataSource,
+		databasevalkeyconfig.NewDataSource,
 		databasemysqlconfig.NewDataSource,
 		databasepostgresqlconfig.NewDataSource,
 		objendpoints.NewDataSource,
@@ -419,5 +432,12 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		monitorlogsstreams.NewDataSource,
 		monitoralertchannels.NewDataSource,
 		vpcdefaultranges.NewDataSource,
+		natgateway.NewDataSource,
+		natgatewayaddress.NewDataSource,
+		natgatewayaddresses.NewDataSource,
+		natgatewayinterfaces.NewDataSource,
+		natgateways.NewDataSource,
+		natgatewaysettings.NewDataSource,
+		natgatewaytypes.NewDataSource,
 	}
 }
