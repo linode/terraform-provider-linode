@@ -13,7 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/vpcsubnet/tmpl"
 )
@@ -149,6 +149,49 @@ func TestAccDataSourceVPCSubnet_nodebalancer(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "nodebalancers.0.ipv4_range", "10.0.0.4/30"),
 					resource.TestCheckResourceAttrSet(resourceName, "nodebalancers.0.id"),
 				),
+			},
+		},
+	})
+}
+
+func TestAccDataSourceVPCSubnet_natgateway(t *testing.T) {
+	t.Parallel()
+
+	resourceName := "data.linode_vpc_subnet.foobar"
+	subnetLabel := acctest.RandomWithPrefix("tf-test")
+
+	regionClient, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	region, err := acceptance.NewRegionSelector(context.Background(), regionClient).
+		WithCapabilities(linodego.CapabilityVPCs,
+			linodego.CapabilityNATGateway).
+		WithSiteType("core").
+		Random()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: tmpl.DataNATGateway(t, subnetLabel, "10.0.0.0/24", region),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						resourceName,
+						tfjsonpath.New("natgateway").AtMapKey("id"),
+						knownvalue.NotNull(),
+					),
+					statecheck.ExpectKnownValue(
+						resourceName,
+						tfjsonpath.New("natgateway").AtMapKey("label"),
+						knownvalue.StringExact(subnetLabel+"-first"),
+					),
+				},
 			},
 		},
 	})

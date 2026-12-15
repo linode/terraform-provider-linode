@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 // StatusIsSuspended returns whether the given status is a "suspended" state.
@@ -35,6 +35,8 @@ func ReconcileSuspensionSync(
 		suspend, resume = client.SuspendMySQLDatabase, client.ResumeMySQLDatabase
 	case linodego.DatabaseEngineTypePostgres:
 		suspend, resume = client.SuspendPostgresDatabase, client.ResumePostgresDatabase
+	case linodego.DatabaseEngineTypeValkey:
+		suspend, resume = client.SuspendValkeyDatabase, client.ResumeValkeyDatabase
 	}
 
 	if databaseSuspended && !desiredSuspensionStatus {

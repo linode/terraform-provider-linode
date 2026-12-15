@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 func ResolveValidDBEngine(
@@ -54,6 +54,13 @@ func CreateDatabaseEngineSlug(engine, version string) string {
 		}
 
 		return fmt.Sprintf("%s/%s", engine, version)
+
+	case "valkey":
+		if len(parts) >= 2 && parts[1] != "0" {
+			return fmt.Sprintf("%s/%s.%s", engine, parts[0], parts[1])
+		}
+
+		return fmt.Sprintf("%s/%s", engine, parts[0])
 
 	default:
 		if len(parts) >= 1 {

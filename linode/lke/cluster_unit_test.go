@@ -11,7 +11,7 @@ import (
 	ctyjson "github.com/hashicorp/go-cty/cty/json"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -270,4 +270,38 @@ func TestFlattenLKEClusterNetworking(t *testing.T) {
 			assert.Equal(t, tc.expected, flattenLKEClusterNetworking(tc.input))
 		})
 	}
+}
+
+func TestFlattenLKEClusterControlPlaneACLRevisionID(t *testing.T) {
+	aclResp := &linodego.LKEClusterControlPlaneACLResponse{
+		ACL: linodego.LKEClusterControlPlaneACL{
+			Enabled:    true,
+			RevisionID: "rev-1",
+			Addresses:  &linodego.LKEClusterControlPlaneACLAddresses{IPv4: []string{"10.0.0.1/32"}},
+		},
+	}
+
+	flattened := flattenLKEClusterControlPlane(linodego.LKEClusterControlPlane{}, aclResp)
+
+	acl := flattened["acl"].([]map[string]any)
+	require.Len(t, acl, 1)
+	assert.Equal(t, "rev-1", acl[0]["revision_id"])
+}
+
+func TestExpandACLOptionsRevisionID(t *testing.T) {
+	opts, diags := expandACLOptions(map[string]any{
+		"enabled":     true,
+		"revision_id": "rev-2",
+		"addresses":   []any{},
+	})
+	require.False(t, diags.HasError())
+	assert.Equal(t, "rev-2", opts.RevisionID)
+
+	opts, diags = expandACLOptions(map[string]any{
+		"enabled":     true,
+		"revision_id": "",
+		"addresses":   []any{},
+	})
+	require.False(t, diags.HasError())
+	assert.Empty(t, opts.RevisionID)
 }
