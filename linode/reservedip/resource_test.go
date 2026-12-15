@@ -118,6 +118,7 @@ func TestAccResourceReservedIP_withTags(t *testing.T) {
 
 	tagsInitial := []string{"tf-test", "reserved"}
 	tagsUpdated := []string{"tf-test", "updated"}
+	tagsCaseChangedAndAdded := []string{"Tf-Test", "updated", "new-tag"}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },
@@ -153,6 +154,24 @@ func TestAccResourceReservedIP_withTags(t *testing.T) {
 				ResourceName:      testResourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
+			},
+			{
+				Config: tmpl.WithTags(t, testRegion, tagsCaseChangedAndAdded),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						testResourceName,
+						tfjsonpath.New("tags"),
+						knownvalue.SetExact([]knownvalue.Check{
+							knownvalue.StringExact("Tf-Test"),
+							knownvalue.StringExact("updated"),
+							knownvalue.StringExact("new-tag"),
+						}),
+					),
+				},
+			},
+			{
+				Config:   tmpl.WithTags(t, testRegion, tagsCaseChangedAndAdded),
+				PlanOnly: true,
 			},
 		},
 	})

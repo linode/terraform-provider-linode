@@ -176,7 +176,7 @@ func (r *Resource) Update(
 		return
 	}
 
-	resp.Diagnostics.Append(plan.flatten(ctx, *ip, false)...)
+	resp.Diagnostics.Append(plan.flatten(ctx, *ip, true)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
