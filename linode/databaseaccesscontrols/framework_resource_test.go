@@ -17,6 +17,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/databaseaccesscontrols/tmpl"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper/databaseshared"
+	"github.com/stretchr/testify/require"
 )
 
 var (
