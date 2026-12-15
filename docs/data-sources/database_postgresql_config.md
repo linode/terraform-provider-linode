@@ -21,6 +21,8 @@ data "linode_database_postgresql_config" "my-db-config" {}
 
 The `linode_database_postgresql_config` data source exports the following attributes:
 
+* `id` - A provider-generated identifier derived from the configuration options catalog. It can change when the catalog changes; it is not a database ID.
+
 **NOTE:** Nested fields are tagged as either **Block** (declared as `field { ... }`) or **Nested Attribute** (declared as `field = { ... }`). See the [Blocks vs. Nested Attributes](../guides/blocks_vs_nested_attributes.md) guide for details.
 
 * [`pg_stat_monitor_enable`](#pg_stat_monitor_enable) - (Read-Only Object List) Enable the pg_stat_monitor extension. Enabling this extension will cause the cluster to be restarted.When this extension is enabled, pg_stat_statements results for utility commands are unreliable. Referenced with an index (e.g. `pg_stat_monitor_enable[0].description`).

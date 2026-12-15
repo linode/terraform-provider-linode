@@ -24,6 +24,10 @@ resource "linode_database_mysql_v2" "foobar" {
 }
 ```
 
+The `type` is a Managed Database plan. Use the [`linode_database_engines`](../data-sources/database_engines.md)
+data source and the Linode API to confirm engine IDs, plan types, and region
+availability for your account.
+
 Creating a simple MySQL database that allows connections from all IPv4 addresses:
 
 ```hcl
@@ -136,17 +140,15 @@ The following arguments are supported:
 
 **NOTE:** Nested fields are tagged as either **Block** (declared as `field { ... }`) or **Nested Attribute** (declared as `field = { ... }`). See the [Blocks vs. Nested Attributes](../guides/blocks_vs_nested_attributes.md) guide for details.
 
-* `engine_id` - (Required) The Managed Database engine in engine/version format. (e.g. `mysql`)
+* `label` - (Required) A unique, user-defined database label.
 
-* `label` - (Required) A unique, user-defined string referring to the Managed Database.
+* `engine_id` - (Required) The MySQL engine and version, such as `mysql/8`. The engine component cannot be changed to another database engine.
 
-* `region` - (Required) The region to use for the Managed Database.
+* `region` - (Required) The deployment region. Changing the region replaces the resource.
 
-* `type` - (Required) The Linode Instance type used for the nodes of the Managed Database.
+* `type` - (Required) The Managed Database plan type used for the cluster nodes.
 
-- - -
-
-* `allow_list` - (Optional) A list of IP addresses that can access the Managed Database. Each item can be a single IP address or a range in CIDR format. Use `linode_database_access_controls` to manage your allow list separately.
+* `allow_list` - (Optional) A list of IP addresses or CIDR ranges allowed to connect. If using `linode_database_access_controls`, do not also manage the same list through this resource.
 
 * `cluster_size` - (Optional) The number of Linode Instance nodes deployed to the Managed Database. (default `1`)
 
@@ -238,9 +240,9 @@ In addition to all arguments above, the following attributes are exported:
 
 * `port` - The access port for this Managed Database.
 
-* `root_password` - The randomly-generated root password for the Managed Database instance.
+* `root_password` - The randomly-generated root password for the Managed Database instance. This attribute is sensitive.
 
-* `root_username` - The root username for the Managed Database instance.
+* `root_username` - The root username for the Managed Database instance. This attribute is sensitive.
 
 * `ssl_connection` - Whether to require SSL credentials to establish a connection to the Managed Database.
 
@@ -251,6 +253,8 @@ In addition to all arguments above, the following attributes are exported:
 * `updated` - When this Managed Database was last updated.
 
 * `version` - The Managed Database engine version. (e.g. `13.2`)
+
+Terraform redacts sensitive attribute values in CLI output, but still stores them in state. Protect and restrict access to state files and their backups.
 
 ## pending_updates
 
@@ -283,6 +287,14 @@ The following arguments are supported in the `private_network` specification blo
 * `subnet_id` - (Required) The ID of the VPC subnet to restrict access to this database using.
 
 * `public_access` - (Optional) Set to `true` to allow clients outside the VPC to connect to the database using a public IP address. (Default `false`)
+
+## Timeouts
+
+The `timeouts` block allows you to specify [timeouts](https://developer.hashicorp.com/terraform/language/resources/syntax#operation-timeouts) for certain actions:
+
+* `create` - (Defaults to 60 mins) Used when creating the database, including readiness waits and initial configuration.
+* `update` - (Defaults to 60 mins) Used when updating the database, including suspension, resumption, and readiness waits.
+* `delete` - (Defaults to 5 mins) Used when deleting the database.
 
 ## Import
 
