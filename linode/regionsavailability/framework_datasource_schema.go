@@ -7,8 +7,9 @@ import (
 )
 
 var filterConfig = frameworkfilter.Config{
-	"region":    {APIFilterable: true, TypeFunc: frameworkfilter.FilterTypeString},
-	"plan":      {APIFilterable: true, TypeFunc: frameworkfilter.FilterTypeString},
+	"region": {APIFilterable: true, TypeFunc: frameworkfilter.FilterTypeString},
+	"plan":   {APIFilterable: true, TypeFunc: frameworkfilter.FilterTypeString},
+	// TODO: Re-enable API filtering after the API issue affecting the available field is resolved.
 	"available": {APIFilterable: false, TypeFunc: frameworkfilter.FilterTypeBool},
 }
 
