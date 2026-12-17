@@ -1,0 +1,19 @@
+package tmpl
+
+import (
+	"testing"
+
+	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
+)
+
+type TemplateData struct {
+	RegionID string
+}
+
+func DataBasic(t testing.TB, regionID string) string {
+	return acceptance.ExecuteTemplate(
+		t,
+		"region_availability_data_basic",
+		TemplateData{RegionID: regionID},
+	)
+}
