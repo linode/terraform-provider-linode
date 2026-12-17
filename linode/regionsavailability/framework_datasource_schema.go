@@ -22,7 +22,7 @@ var frameworkDataSourceSchema = schema.Schema{
 			Description: "The compute instance plan availability entries.",
 			Computed:    true,
 			NestedObject: schema.NestedAttributeObject{
-				Attributes: regionavailability.FrameworkDataSourceSchema.Attributes,
+				Attributes: regionavailability.RegionAvailabilityEntryAttributes,
 			},
 		},
 	},

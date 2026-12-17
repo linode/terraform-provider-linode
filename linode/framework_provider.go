@@ -124,6 +124,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/profile"
 	"github.com/linode/terraform-provider-linode/v4/linode/rdns"
 	"github.com/linode/terraform-provider-linode/v4/linode/region"
+	"github.com/linode/terraform-provider-linode/v4/linode/regionavailability"
 	"github.com/linode/terraform-provider-linode/v4/linode/regions"
 	"github.com/linode/terraform-provider-linode/v4/linode/regionsavailability"
 	"github.com/linode/terraform-provider-linode/v4/linode/regionsvpcavailability"
@@ -439,6 +440,7 @@ func (p *FrameworkProvider) DataSources(ctx context.Context) []func() datasource
 		nfsfilesystemaccesspolicy.NewDataSource,
 		monitoralertdefinitions.NewDataSource,
 		monitoralertdefinitionentities.NewDataSource,
+		regionavailability.NewDataSource,
 		regionsavailability.NewDataSource,
 		lkenodepool.NewDataSource,
 		regionvpcavailability.NewDataSource,
