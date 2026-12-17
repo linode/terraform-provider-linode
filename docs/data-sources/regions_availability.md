@@ -36,9 +36,9 @@ The following arguments are supported:
 
 Each object in the `filter` nested attribute set supports the following arguments:
 
-  * `name` - (Required) The field to filter by. Valid values are `region`, `plan`, and `available`.
-  * `values` - (Required) One or more values to match.
-  * `match_by` - (Optional) The comparison method: `exact`, `substring`, `sub`, `re`, or `regex`.
+* `name` - (Required) The field to filter by. Valid values are `region`, `plan`, and `available`.
+* `values` - (Required) One or more values to match.
+* `match_by` - (Optional) The comparison method: `exact`, `substring`, `sub`, `re`, or `regex`.
 
 ## Attributes Reference
 
