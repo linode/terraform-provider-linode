@@ -13,10 +13,10 @@ For more information, see the [Linode APIv4 docs](https://techdocs.akamai.com/li
 
 ```hcl
 data "linode_regions_availability" "us_east" {
-  filter {
+  filter = [{
     name   = "region"
     values = ["us-east"]
-  }
+  }]
 }
 
 output "us_east_availability" {
@@ -28,7 +28,14 @@ output "us_east_availability" {
 
 The following arguments are supported:
 
-* `filter` - (Optional) Filters the returned entries. Each filter supports:
+**NOTE:** Nested fields are tagged as either **Block** (declared as `field { ... }`) or **Nested Attribute** (declared as `field = { ... }`). See the [Blocks vs. Nested Attributes](../guides/blocks_vs_nested_attributes.md) guide for details.
+
+* [`filter`](#filter) - (Optional, Nested Attribute Set) A set of filters used to select the returned entries.
+
+## Filter
+
+Each object in the `filter` nested attribute set supports the following arguments:
+
   * `name` - (Required) The field to filter by. Valid values are `region`, `plan`, and `available`.
   * `values` - (Required) One or more values to match.
   * `match_by` - (Optional) The comparison method: `exact`, `substring`, `sub`, `re`, or `regex`.

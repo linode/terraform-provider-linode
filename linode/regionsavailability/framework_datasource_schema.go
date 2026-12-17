@@ -25,8 +25,6 @@ var frameworkDataSourceSchema = schema.Schema{
 				Attributes: regionavailability.RegionAvailabilityEntryAttributes,
 			},
 		},
-	},
-	Blocks: map[string]schema.Block{
-		"filter": filterConfig.Schema(),
+		"filter": filterConfig.NestedAttributeSchema(),
 	},
 }
