@@ -97,11 +97,11 @@ func RefreshObject(
 	diags *diag.Diagnostics,
 	removeResource func(context.Context),
 	preserveKnown bool,
-) {
+) bool {
 	tflog.Debug(ctx, "enter RefreshObject")
 
 	if diags.HasError() {
-		return
+		return false
 	}
 
 	headObjectInput := &s3.HeadObjectInput{
@@ -118,12 +118,14 @@ func RefreshObject(
 				"Object Not Found",
 				"couldn't find the bucket or object, removing the object from the TF state",
 			)
+			return false
 		}
 		diags.AddError("Failed to Refresh the Object", err.Error())
-		return
+		return false
 	}
 
 	data.FlattenObject(*headOutput, preserveKnown)
+	return true
 }
 
 func (r *Resource) Read(
@@ -178,7 +180,9 @@ func (r *Resource) Read(
 		return
 	}
 
-	RefreshObject(ctx, &state, s3client, &resp.Diagnostics, resp.State.RemoveResource, false)
+	if !RefreshObject(ctx, &state, s3client, &resp.Diagnostics, resp.State.RemoveResource, false) {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
