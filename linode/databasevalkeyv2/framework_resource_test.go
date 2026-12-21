@@ -24,6 +24,7 @@ import (
 	"github.com/linode/terraform-provider-linode/v4/linode/acceptance"
 	"github.com/linode/terraform-provider-linode/v4/linode/databasevalkeyv2/tmpl"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper/databaseshared"
+	"github.com/stretchr/testify/require"
 )
 
 var (
