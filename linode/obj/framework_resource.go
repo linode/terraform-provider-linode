@@ -118,6 +118,7 @@ func RefreshObject(
 				"Object Not Found",
 				"couldn't find the bucket or object, removing the object from the TF state",
 			)
+			return
 		}
 		diags.AddError("Failed to Refresh the Object", err.Error())
 		return
@@ -179,6 +180,9 @@ func (r *Resource) Read(
 	}
 
 	RefreshObject(ctx, &state, s3client, &resp.Diagnostics, resp.State.RemoveResource, false)
+	if resp.Diagnostics.HasError() || resp.State.Raw.IsNull() {
+		return
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
