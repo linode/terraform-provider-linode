@@ -46,6 +46,33 @@ func (r *Resource) ModifyPlan(
 		return
 	}
 
+	// UseStateForUnknown carries the previous node count into the plan when
+	// node_count is omitted. Keep that computed count within the new autoscaler
+	// bounds so Update sends a valid count alongside the autoscaler change.
+	// Explicitly configured counts must not be overridden.
+	if len(plan.Autoscaler) > 0 && !plan.Count.IsNull() && !plan.Count.IsUnknown() {
+		var configuredCount types.Int64
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("node_count"), &configuredCount)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		autoscaler := plan.Autoscaler[0]
+		if configuredCount.IsNull() &&
+			!autoscaler.Min.IsNull() && !autoscaler.Min.IsUnknown() &&
+			!autoscaler.Max.IsNull() && !autoscaler.Max.IsUnknown() {
+			count := plan.Count.ValueInt64()
+			minCount, maxCount := autoscaler.Min.ValueInt64(), autoscaler.Max.ValueInt64()
+			if minCount <= maxCount {
+				count = min(max(count, minCount), maxCount)
+				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("node_count"), types.Int64Value(count))...)
+				if resp.Diagnostics.HasError() {
+					return
+				}
+			}
+		}
+	}
+
 	if plan.Networking == nil {
 		return
 	}

@@ -188,6 +188,44 @@ func TestAccResourceNodePool_basic(t *testing.T) {
 	})
 }
 
+func TestAccResourceNodePool_autoscalerDownscale(t *testing.T) {
+	t.Parallel()
+
+	const resourceName = "linode_lke_node_pool.foobar"
+	templateData := createTemplateData()
+	templateData.ClusterLabel = acctest.RandomWithPrefix("tf_test_")
+	templateData.PoolTag = acctest.RandomWithPrefix("tf_test_")
+	templateData.AutoscalerEnabled = true
+	// Leave node_count unconfigured, matching the reported regression.
+	templateData.AutoscalerMin = 3
+	templateData.AutoscalerMax = 3
+	createConfig := createResourceConfig(t, &templateData)
+	templateData.AutoscalerMin = 1
+	templateData.AutoscalerMax = 1
+	updateConfig := createResourceConfig(t, &templateData)
+
+	checks := func(count int64) []statecheck.StateCheck {
+		return []statecheck.StateCheck{
+			statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("node_count"), knownvalue.Int64Exact(count)),
+			statecheck.ExpectKnownValue(resourceName,
+				tfjsonpath.New("autoscaler").AtSliceIndex(0).AtMapKey("min"), knownvalue.Int64Exact(count)),
+			statecheck.ExpectKnownValue(resourceName,
+				tfjsonpath.New("autoscaler").AtSliceIndex(0).AtMapKey("max"), knownvalue.Int64Exact(count)),
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             checkNodePoolDestroy,
+		Steps: []resource.TestStep{
+			{Config: createConfig, ConfigStateChecks: checks(3)},
+			{Config: updateConfig, ConfigStateChecks: checks(1)},
+			{Config: updateConfig, PlanOnly: true},
+		},
+	})
+}
+
 func TestAccResourceNodePool_disableAutoscaling(t *testing.T) {
 	t.Parallel()
 
