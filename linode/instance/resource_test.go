@@ -3203,6 +3203,86 @@ func TestAccResourceInstance_interfaceGenerationLinode(t *testing.T) {
 	})
 }
 
+func TestAccResourceInstance_linodeInterfacesVPCIPv6(t *testing.T) {
+	t.Parallel()
+
+	resName := "linode_instance.foobar"
+	var instance linodego.Instance
+	instanceName := acctest.RandomWithPrefix("tf-test")
+	rootPass := acctest.RandString(16) + "!A1a"
+
+	ctx := context.Background()
+	client, err := acceptance.GetTestClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	targetRegion, err := acceptance.NewRegionSelector(ctx, client).WithCapabilities(
+		linodego.CapabilityLinodes,
+		linodego.CapabilityLinodeInterfaces,
+		linodego.CapabilityVPCs,
+		linodego.CapabilityVPCDualStack,
+	).WithSiteType("core").
+		WithLinodePlans(ctx, "g6-nanode-1").
+		AvailableForAccount(ctx, linodego.CapabilityLinodes).
+		Random()
+	if err != nil {
+		t.Fatalf("Error getting region: %s", err)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		CheckDestroy:             acceptance.CheckInstanceDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: tmpl.LinodeInterfacesVPCIPv6(t, instanceName, targetRegion, rootPass),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("interface_generation"),
+						knownvalue.StringExact(string(linodego.GenerationLinode)),
+					),
+					statecheck.ExpectKnownValue(
+						resName,
+						tfjsonpath.New("linode_interfaces").AtSliceIndex(0).
+							AtMapKey("vpc").AtSliceIndex(0).
+							AtMapKey("ipv6").AtSliceIndex(0).
+							AtMapKey("is_public"),
+						knownvalue.Bool(true),
+					),
+				},
+				// linode_interfaces is not read back from the API, so verify
+				// that the IPv6 configuration was applied on the interface itself.
+				Check: resource.ComposeTestCheckFunc(
+					acceptance.CheckInstanceExists(resName, &instance),
+					func(*terraform.State) error {
+						interfaces, err := client.ListInterfaces(ctx, instance.ID, nil)
+						if err != nil {
+							return fmt.Errorf("failed to list interfaces: %w", err)
+						}
+
+						if len(interfaces) != 1 || interfaces[0].VPC == nil {
+							return fmt.Errorf("expected a single VPC interface, got %d interface(s)", len(interfaces))
+						}
+
+						ipv6 := interfaces[0].VPC.IPv6
+						if ipv6.IsPublic == nil || !*ipv6.IsPublic {
+							return fmt.Errorf("expected vpc.ipv6.is_public to be true, got %v", ipv6.IsPublic)
+						}
+
+						if len(ipv6.SLAAC) == 0 {
+							return fmt.Errorf("expected at least one IPv6 SLAAC range on the VPC interface")
+						}
+
+						return nil
+					},
+				),
+			},
+		},
+	})
+}
+
 func TestAccResourceInstance_interfaceVPCIPv6(t *testing.T) {
 	t.Parallel()
 

@@ -201,6 +201,60 @@ var linodeInterfacesSchema = &schema.Schema{
 								},
 							},
 						},
+						"ipv6": {
+							Type: schema.TypeList,
+							Description: "The IPv6 configuration for the VPC interface. If the subnet has IPv6 " +
+								"and neither `slaac` nor `ranges` is specified, a SLAAC range is added automatically. " +
+								"NOTE: IPv6 VPCs may not currently be available to all users.",
+							Optional: true,
+							ForceNew: true,
+							MaxItems: 1,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"is_public": {
+										Type:        schema.TypeBool,
+										Description: "Whether the IPv6 configuration on the interface is public.",
+										Optional:    true,
+										ForceNew:    true,
+										Default:     false,
+									},
+									"slaac": {
+										Type:        schema.TypeList,
+										Description: "IPv6 SLAAC address ranges to assign to the interface.",
+										Optional:    true,
+										ForceNew:    true,
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"range": {
+													Type:        schema.TypeString,
+													Description: "The IPv6 prefix in CIDR notation, or `auto`.",
+													Optional:    true,
+													ForceNew:    true,
+													Default:     "auto",
+												},
+											},
+										},
+									},
+									"ranges": {
+										Type:        schema.TypeList,
+										Description: "IPv6 ranges routed to the interface.",
+										Optional:    true,
+										ForceNew:    true,
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"range": {
+													Type:        schema.TypeString,
+													Description: "The IPv6 range in CIDR notation, a prefix length (e.g. `/64`), or `auto`.",
+													Optional:    true,
+													ForceNew:    true,
+													Default:     "auto",
+												},
+											},
+										},
+									},
+								},
+							},
+						},
 					},
 				},
 			},
@@ -446,6 +500,50 @@ func expandLinodeVPCInterface(m map[string]any) *linodego.VPCInterfaceCreateOpti
 
 			opts.IPv4 = ipv4Opts
 		}
+	}
+
+	if ipv6, ok := m["ipv6"].([]any); ok && len(ipv6) > 0 {
+		if ipv6Map, ok := ipv6[0].(map[string]any); ok {
+			opts.IPv6 = expandLinodeVPCInterfaceIPv6(ipv6Map)
+		}
+	}
+
+	return opts
+}
+
+func expandLinodeVPCInterfaceIPv6(m map[string]any) *linodego.VPCInterfaceIPv6CreateOptions {
+	opts := &linodego.VPCInterfaceIPv6CreateOptions{}
+
+	if v, ok := m["is_public"].(bool); ok {
+		opts.IsPublic = linodego.Pointer(v)
+	}
+
+	if slaac, ok := m["slaac"].([]any); ok && len(slaac) > 0 {
+		slaacOpts := make([]linodego.VPCInterfaceIPv6SLAACCreateOptions, 0, len(slaac))
+		for _, s := range slaac {
+			sMap, ok := s.(map[string]any)
+			if !ok {
+				continue
+			}
+			if v, ok := sMap["range"].(string); ok {
+				slaacOpts = append(slaacOpts, linodego.VPCInterfaceIPv6SLAACCreateOptions{Range: v})
+			}
+		}
+		opts.SLAAC = slaacOpts
+	}
+
+	if ranges, ok := m["ranges"].([]any); ok && len(ranges) > 0 {
+		rangeOpts := make([]linodego.VPCInterfaceIPv6RangeCreateOptions, 0, len(ranges))
+		for _, r := range ranges {
+			rMap, ok := r.(map[string]any)
+			if !ok {
+				continue
+			}
+			if v, ok := rMap["range"].(string); ok {
+				rangeOpts = append(rangeOpts, linodego.VPCInterfaceIPv6RangeCreateOptions{Range: v})
+			}
+		}
+		opts.Ranges = rangeOpts
 	}
 
 	return opts
