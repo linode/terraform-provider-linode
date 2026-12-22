@@ -1027,6 +1027,17 @@ func KernelBootSize(t testing.TB, label, rootPass, region, kernel string, bootSi
 		})
 }
 
+func LinodeInterfacesVPCIPv6(t *testing.T, label, region, rootPass string) string {
+	return acceptance.ExecuteTemplate(t,
+		"linode_interfaces_vpc_ipv6", TemplateData{
+			Label:    label,
+			Region:   region,
+			Image:    acceptance.TestImageLatest,
+			RootPass: rootPass,
+		},
+	)
+}
+
 func LinodeInterfacesRDMAVPC(t *testing.T, label, region, rootPass string) string {
 	return acceptance.ExecuteTemplate(t,
 		"interfaces_rdma_vpc_base", TemplateData{

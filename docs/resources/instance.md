@@ -447,6 +447,14 @@ Each interface entry supports:
 
   * `ipv4.ranges[]` - (Optional) IPv4 CIDR ranges routed to the interface.
 
+  * `ipv6` - (Optional) The IPv6 configuration for the VPC interface. If the subnet has IPv6 and you don't specify `slaac` or `ranges`, a SLAAC range is added automatically. **NOTE:** IPv6 VPCs may not currently be available to all users.
+
+    * `is_public` - (Optional) Whether the IPv6 configuration on the interface is public. (Default `false`)
+
+    * `slaac[].range` - (Optional) The IPv6 SLAAC prefix in CIDR notation, or `auto`. (Default `auto`)
+
+    * `ranges[].range` - (Optional) The IPv6 range in CIDR notation, a prefix length (e.g. `/64`), or `auto`. (Default `auto`)
+
 * `rdma_vpc` - (Optional) Configuration for a GPUDirect RDMA VPC interface. **NOTE:** RDMA VPC interfaces can only be created as part of an instance creation request. They cannot be added, removed, or recreated later via the standalone `linode_interface` resource. RDMA VPC interfaces may not currently be available to all users.
 
   * `subnet_id` - (Required) The ID of the RDMA VPC subnet to attach this interface to.
