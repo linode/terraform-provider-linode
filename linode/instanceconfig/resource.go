@@ -121,10 +121,13 @@ func readResource(ctx context.Context, d *schema.ResourceData, meta any) diag.Di
 		d.Set("helpers", flattenHelpers(*cfg.Helpers))
 	}
 
-	d.SetConnInfo(map[string]string{
-		"type": "ssh",
-		"host": instNetworking.IPv4.Public[0].Address,
-	})
+	// Linodes with only VPC or VLAN interfaces have no public IPv4 address
+	if public := instNetworking.IPv4.Public; len(public) > 0 {
+		d.SetConnInfo(map[string]string{
+			"type": "ssh",
+			"host": public[0].Address,
+		})
+	}
 
 	return nil
 }
