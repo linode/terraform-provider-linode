@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -14,80 +15,130 @@ import (
 
 func TestCaseInsensitiveSet(t *testing.T) {
 	testCases := []struct {
-		Old, New, Expected []string
+		name        string
+		state, plan types.Set
+		expected    types.Set
 	}{
 		{
-			Old:      []string{"foo", "bar"},
-			New:      []string{"foo", "bar"},
-			Expected: []string{"foo", "bar"},
+			name:     "identical sets",
+			state:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
+			plan:     types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
+			expected: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
 		},
 		{
-			Old:      []string{"foo", "Bar"},
-			New:      []string{"foo", "bar"},
-			Expected: []string{"foo", "Bar"},
+			name:     "case-only change preserves state",
+			state:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("Bar")}),
+			plan:     types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
+			expected: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("Bar")}),
 		},
 		{
-			Old:      []string{"foo", "bar"},
-			New:      []string{"fOO", "bar"},
-			Expected: []string{"foo", "bar"},
+			name:     "another case-only change preserves state",
+			state:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
+			plan:     types.SetValueMust(types.StringType, []attr.Value{types.StringValue("fOO"), types.StringValue("bar")}),
+			expected: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
 		},
 		{
-			Old:      []string{"foo", "bar"},
-			New:      []string{"fOO", "bar", "wow"},
-			Expected: []string{"foo", "bar", "wow"},
+			name:     "case change and addition keeps config",
+			state:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar")}),
+			plan:     types.SetValueMust(types.StringType, []attr.Value{types.StringValue("fOO"), types.StringValue("bar"), types.StringValue("wow")}),
+			expected: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("fOO"), types.StringValue("bar"), types.StringValue("wow")}),
 		},
 		{
-			Old:      []string{"foo", "bar", "wOw"},
-			New:      []string{"fOO", "bar"},
-			Expected: []string{"foo", "bar"},
+			name:     "case change and removal keeps config",
+			state:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo"), types.StringValue("bar"), types.StringValue("wOw")}),
+			plan:     types.SetValueMust(types.StringType, []attr.Value{types.StringValue("fOO"), types.StringValue("bar")}),
+			expected: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("fOO"), types.StringValue("bar")}),
+		},
+		{
+			name:     "unknown plan remains unknown",
+			state:    types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo")}),
+			plan:     types.SetUnknown(types.StringType),
+			expected: types.SetUnknown(types.StringType),
+		},
+		{
+			name:  "unknown planned element makes the set unknown",
+			state: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo")}),
+			plan: types.SetValueMust(types.StringType, []attr.Value{
+				types.StringValue("fOO"),
+				types.StringUnknown(),
+			}),
+			expected: types.SetUnknown(types.StringType),
+		},
+		{
+			name:     "null state leaves plan unchanged",
+			state:    types.SetNull(types.StringType),
+			plan:     types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo")}),
+			expected: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("foo")}),
 		},
 	}
 
-	var diags diag.Diagnostics
-
 	testPlanModifier := setplanmodifiers.CaseInsensitiveSet()
 
-	for i, testCase := range testCases {
-		stateValue, d := types.SetValueFrom(
-			context.Background(),
-			types.StringType,
-			testCase.Old,
-		)
-		diags.Append(d...)
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			req := planmodifier.SetRequest{
+				StateValue: testCase.state,
+				PlanValue:  testCase.plan,
+			}
 
-		planValue, d := types.SetValueFrom(
-			context.Background(),
-			types.StringType,
-			testCase.New,
-		)
-		diags.Append(d...)
+			resp := planmodifier.SetResponse{
+				PlanValue: req.PlanValue,
+			}
 
-		expectedValue, d := types.SetValueFrom(
-			context.Background(),
-			types.StringType,
-			testCase.Expected,
-		)
-		diags.Append(d...)
+			testPlanModifier.PlanModifySet(context.Background(), req, &resp)
 
-		if d.HasError() {
-			t.Fatalf("%d: got error building sets: %v", i, d.Errors())
-		}
+			var diags diag.Diagnostics
+			diags.Append(resp.Diagnostics...)
+			if diags.HasError() {
+				t.Fatalf("got error modifying plan: %v", diags.Errors())
+			}
 
-		req := planmodifier.SetRequest{
-			StateValue: stateValue,
-			PlanValue:  planValue,
-		}
+			if !resp.PlanValue.Equal(testCase.expected) {
+				t.Fatalf("output plan %s does not equal expected plan %s", resp.PlanValue, testCase.expected)
+			}
+		})
+	}
+}
 
-		var resp planmodifier.SetResponse
+func TestCaseInsensitiveSet_UnknownElementResolvesAcrossPlanningPasses(t *testing.T) {
+	ctx := context.Background()
+	state := types.SetValueMust(
+		types.StringType,
+		[]attr.Value{types.StringValue("foo"), types.StringValue("bar")},
+	)
+	initialPlan := types.SetValueMust(
+		types.StringType,
+		[]attr.Value{types.StringValue("fOO"), types.StringUnknown()},
+	)
 
-		testPlanModifier.PlanModifySet(context.Background(), req, &resp)
+	modifier := setplanmodifiers.CaseInsensitiveSet()
+	initialResp := planmodifier.SetResponse{PlanValue: initialPlan}
+	modifier.PlanModifySet(ctx, planmodifier.SetRequest{
+		StateValue: state,
+		PlanValue:  initialPlan,
+	}, &initialResp)
 
-		if resp.Diagnostics.HasError() {
-			t.Fatalf("%d: got error modifying plan: %v", i, resp.Diagnostics.Errors())
-		}
+	if initialResp.Diagnostics.HasError() {
+		t.Fatalf("got error modifying initial plan: %v", initialResp.Diagnostics.Errors())
+	}
+	if !initialResp.PlanValue.IsUnknown() {
+		t.Fatalf("expected initial plan to become wholly unknown, got %s", initialResp.PlanValue)
+	}
 
-		if !resp.PlanValue.Equal(expectedValue) {
-			t.Fatalf("%d: output plan value does not equal expected plan value", i)
-		}
+	resolvedPlan := types.SetValueMust(
+		types.StringType,
+		[]attr.Value{types.StringValue("fOO"), types.StringValue("bar")},
+	)
+	resolvedResp := planmodifier.SetResponse{PlanValue: resolvedPlan}
+	modifier.PlanModifySet(ctx, planmodifier.SetRequest{
+		StateValue: state,
+		PlanValue:  resolvedPlan,
+	}, &resolvedResp)
+
+	if resolvedResp.Diagnostics.HasError() {
+		t.Fatalf("got error modifying resolved plan: %v", resolvedResp.Diagnostics.Errors())
+	}
+	if !resolvedResp.PlanValue.Equal(state) {
+		t.Fatalf("expected resolved plan to use state %s, got %s", state, resolvedResp.PlanValue)
 	}
 }
