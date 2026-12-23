@@ -1,193 +1,78 @@
 # Terraform Provider for Linode - AI Agent Instructions
 
-## Architecture Overview
+## Priorities
 
-This is a Terraform provider that uses **both** SDKv2 and Plugin Framework patterns (muxed together). Resources and data sources generally live under `linode/<resource-name>/` and use shared code from `linode/helper/` and, where needed, other resource packages.
+- **Stay within scope.** Solve only the requested problem. Preserve unrelated
+  behavior, keep tests focused, and remove unnecessary changes. Fix unrelated
+  issues only when they block the requested work. Never edit during read-only
+  reviews or diagnoses.
+- **Favor simplicity and maintainability.** Write readable, well-structured
+  code. Reuse existing functionality and avoid unnecessary abstractions,
+  overengineering, and speculative features.
+- **Suggest follow-ups in chat.** For unrelated, non-blocking issues, propose
+  separate PRs or tickets in chat. Do not implement or open them unless asked.
 
-- **SDKv2 resources** (legacy): for example, `linode/instanceconfig/` uses `resource.go` and `schema_resource.go`
-- **Mixed packages**: `linode/instance/`, `linode/domain/`, `linode/lke/`, `linode/domainrecord/`, `linode/objbucket/` and `linode/user/` use an SDKv2 `resource.go` with a Framework data source. All SDKv2-owned data sources have been migrated; `linode/provider.go` now registers resources only.
-- **Plugin Framework resources** (preferred for new work): `linode/vpc/`, `linode/volume/`, `linode/vpcsubnet/` - use `framework_resource.go`, `framework_datasource.go`, `framework_models.go`
-- **Provider registration**: SDKv2 in `linode/provider.go`, Framework in `linode/framework_provider.go`
-- **Shared utilities**: `linode/helper/` - conversion functions, base resource/datasource, plan modifiers
+## Validation and Side Effects
 
-## Framework Resource Structure (New Resources)
+- Start with `make PKG_NAME=instance test-unit` for one package or `make test-unit`
+  for all provider packages. Use `*_unit_test.go` with `//go:build unit` for
+  tests that do not call the API.
+- **`make test` includes live smoke and integration tests.** Run live tests only
+  with approval for billable resources, account changes, and cleanup. Export
+  `LINODE_TOKEN` explicitly; the [Makefile](Makefile) does not load `.env`.
+- Before either live target, verify the `E2E_SCRIPT` named in the Makefile is
+  present and executable. An empty `e2e_scripts/` directory skips automatic
+  initialization and breaks IP file generation. If needed, follow the
+  [README](README.md): `git submodule update --init --recursive`.
+- Select a live suite by build tag with `make TEST_SUITE=vpcsubnet test-int` or
+  narrow it to one test with `make PKG_NAME=volume TEST_CASE=TestAccResourceVolume_basic_smoke test-int`.
+  Check that the expected test ran, respect opt-in guards, and verify cleanup.
+- `make lint` checks Go code. `make format` runs `golangci-lint fmt` and rewrites
+  files; `make build` also runs it. Check for unrelated diffs. When testing a
+  local provider, confirm Terraform's `dev_overrides` points to the directory
+  containing the intended binary. A build alone does not verify which binary ran.
 
-A full Framework resource package commonly follows this pattern, although smaller packages may omit files. New Plugin Framework tests must use `framework_resource_test.go` and `framework_datasource_test.go`; `resource_test.go` and `datasource_test.go` are legacy SDKv2 filenames.
+## Resource Implementation
 
-```
-linode/<resource-name>/
-├── framework_resource.go          # CRUD operations
-├── framework_datasource.go        # Data source Read
-├── framework_models.go            # Terraform state models with Flatten/CopyFrom methods
-├── framework_schema_resource.go   # Resource schema definition
-├── framework_schema_datasource.go # Data source schema definition
-├── framework_resource_test.go     # Resource integration tests
-├── framework_datasource_test.go   # Data source integration tests
-├── tmpl/                          # Test templates
-│   ├── template.go                # Go functions returning HCL configs
-│   └── *.gotf                     # HCL template files
-```
+- The provider combines SDKv2 and Plugin Framework. Prefer Framework for new
+  work. Check registration in [framework_provider.go](linode/framework_provider.go)
+  and [provider.go](linode/provider.go) before editing: a package such as
+  [instance](linode/instance/) can have an SDKv2 resource and a Framework data source.
+- Follow [volume](linode/volume/) for a new Framework package. Define schemas in
+  `framework_schema_resource.go` or `framework_schema_datasource.go`, state
+  models in `framework_models.go`, and operations in `framework_resource.go`
+  or `framework_datasource.go`. Register the constructor in `Resources()` or
+  `DataSources()` and update the matching docs under `docs/`.
+- Reuse [shared helpers](linode/helper/) for base resources, conversions and plan
+  modifiers. Use `github.com/hashicorp/go-set/v3` for sets. Access the Linode Go
+  client through `r.Meta.Client` in Framework or `meta.(*helper.ProviderMeta).Client`
+  in SDKv2.
+- Use `tflog.Debug` for resource logging. `TF_LOG_PROVIDER=DEBUG` enables provider
+  logs; `TF_LOG_PROVIDER_LINODE_REQUESTS=DEBUG` enables API request logging.
+  Keep credentials and sensitive state out of logs and reports.
+- Trace values from schema and plan through request expansion, API calls, and
+  refresh. Distinguish unknown, null, and explicit zero or empty values. Send
+  only appropriate writable fields and test both inclusion and omission.
+- Follow the package's `Flatten*`, `Parse*`, and `CopyFrom` conventions. Use
+  [KeepOrUpdate helpers](linode/helper/framework_data.go) when `preserveKnown`
+  should retain known plan values. Check follow-up actions and final state, not
+  just the first API response. Cover partial failures in multi-step updates.
 
-### Key Model Patterns
+## Acceptance Test Patterns
 
-Resource models commonly provide:
-- A `FlattenXxx` or `ParseXxx` method that converts a Linode API response to Terraform state
-- A `CopyFrom` method for preserving or copying values during updates when the resource workflow needs one
+- Use `framework_resource_test.go` and `framework_datasource_test.go` for new
+  Framework tests. Match the package build tags (typically `integration || <resource>`).
+  Keep suite-specific setup and opt-in instructions near the tests, not in the
+  repository README.
+- Put HCL in `tmpl/*.gotf` and render named templates with
+  `acceptance.ExecuteTemplate` from [tmpl/template.go](linode/volume/tmpl/template.go).
+  Use `acceptance.NewRegionSelector` with the capabilities and availability
+  required by the fixture, rather than hardcoding a region.
+- Prefer `ConfigStateChecks` with `statecheck`, `tfjsonpath`, and `knownvalue`
+  over legacy `Check` assertions. See [firewall tests](linode/firewall/framework_resource_test.go).
+  Include update, refresh, and import checks where relevant. For account-wide
+  settings, guard existing state and restore it even if destroy does not.
 
-Signatures vary by package; some methods accept a context or diagnostics parameter, return diagnostics, or omit context when it is unnecessary. Follow the established pattern in the package being changed.
+## Maintaining This File
 
-Use `helper.KeepOrUpdateValue()`, `helper.KeepOrUpdateString()`, `helper.KeepOrUpdateInt64()` to handle `preserveKnown` flag which prevents overwriting known plan values with computed values.
-
-## Test Commands
-
-```bash
-# Run an integration test suite selected by build tag
-make TEST_SUITE="vpcsubnet" test-int
-
-# Run a specific test
-make PKG_NAME="volume" TEST_CASE="TestAccResourceVolume_basic" test-int
-
-# Run unit tests only
-make test-unit
-
-# Run unit tests for a specific package
-make PKG_NAME="instance" test-unit
-```
-
-**Important**: Export the `LINODE_TOKEN` environment variable before running acceptance tests. The repository does not automatically load a `.env` file. Acceptance tests create real resources and may incur costs.
-
-## Test Template Pattern
-
-Tests use `.gotf` template files with Go text/template syntax:
-
-```go
-// In tmpl/template.go
-func Basic(t testing.TB, label, region string) string {
-    return acceptance.ExecuteTemplate(t, "resource_basic", TemplateData{
-        Label: label, Region: region,
-    })
-}
-```
-
-```hcl
-// In tmpl/basic.gotf
-{{ define "resource_basic" }}
-resource "linode_example" "foobar" {
-    label = "{{.Label}}"
-    region = "{{.Region}}"
-}
-{{ end }}
-```
-
-## Build Tags
-
-- `//go:build integration || <resource-name>` - Typical integration-test tag expression (requires an API token); some specialized suites add other tags or conditions
-- `//go:build unit` - Unit tests (no API calls)
-
-## Integration Test Style
-
-When writing integration tests, **prefer `ConfigStateChecks` with `statecheck.*` functions** over the legacy `Check` field with `resource.TestCheckResourceAttr` / `resource.ComposeTestCheckFunc`. The `statecheck` API is the modern Terraform testing approach and should be used for all new tests.
-
-**Preferred — `ConfigStateChecks` with `statecheck`:**
-```go
-Steps: []resource.TestStep{
-    {
-        Config: tmpl.Basic(t),
-        ConfigStateChecks: []statecheck.StateCheck{
-            statecheck.ExpectKnownValue(resourceName,
-                tfjsonpath.New("label"), knownvalue.StringExact("my-label")),
-            statecheck.ExpectKnownValue(resourceName,
-                tfjsonpath.New("status"), knownvalue.StringExact("ready")),
-            statecheck.ExpectKnownValue(resourceName,
-                tfjsonpath.New("backups_enabled"), knownvalue.NotNull()),
-        },
-    },
-}
-```
-
-**Legacy — `Check` with `resource.TestCheckResourceAttr` (avoid in new tests):**
-```go
-Steps: []resource.TestStep{
-    {
-        Config: tmpl.Basic(t),
-        Check: resource.ComposeTestCheckFunc(
-            resource.TestCheckResourceAttr(resourceName, "label", "my-label"),
-            resource.TestCheckResourceAttrSet(resourceName, "status"),
-        ),
-    },
-}
-```
-
-Common `statecheck` / `knownvalue` helpers:
-| Function | Purpose |
-|----------|---------|
-| `statecheck.ExpectKnownValue(name, path, check)` | Assert an attribute matches a known value |
-| `knownvalue.StringExact(v)` | Exact string match |
-| `knownvalue.Bool(v)` | Exact bool match |
-| `knownvalue.NotNull()` | Attribute is set (non-null) |
-| `knownvalue.Int64Exact(v)` | Exact int64 match |
-| `tfjsonpath.New("attr")` | Root-level attribute path |
-| `tfjsonpath.New("list").AtSliceIndex(0).AtMapKey("key")` | Nested path |
-
-## Helper Functions Reference
-
-| Function | Purpose |
-|----------|---------|
-| `helper.NewBaseResource()` | Creates base Framework resource with common config |
-| `helper.KeepOrUpdateValue()` | Conditionally preserves known values during refresh |
-| `helper.FrameworkSafeInt64ToInt()` | Safe int64→int conversion with diagnostics |
-| `helper.MapSlice()` | Transforms slices with a mapping function |
-| `acceptance.NewRegionSelector()` | Selects operational test regions with explicit capability, account-availability, site-type, and custom filters |
-| `acceptance.ExecuteTemplate()` | Renders HCL test templates |
-
-## Common Workflows
-
-**Adding a new Framework resource:**
-1. Create package under `linode/<resource-name>/`
-2. Define schema in `framework_schema_resource.go`
-3. Define models in `framework_models.go` with `Flatten*` and `CopyFrom` methods
-4. Implement CRUD in `framework_resource.go`
-5. Register in `linode/framework_provider.go` Resources() method
-6. Add `framework_resource_test.go` and/or `framework_datasource_test.go` with a `tmpl/` directory
-7. Add docs in `docs/resources/<resource>.md`
-
-**Documentation placement:**
-- Keep `README.md` limited to general, repository-wide information. Don't add resource- or test-specific details (for example, how to run or opt in to one resource's tests) unless they are high-value or truly necessary for most contributors. Put such details in the resource docs or in comments next to the code instead.
-
-**Debugging tests:**
-- `TF_LOG_PROVIDER=DEBUG` - Provider logging
-- `TF_LOG_PROVIDER_LINODE_REQUESTS=DEBUG` - API request logging
-
-## Linode API Client
-
-Uses `github.com/linode/linodego/v3` client. Access via:
-- SDKv2: `meta.(*helper.ProviderMeta).Client`
-- Framework: `r.Meta.Client`
-
-## Code Style
-
-- Use `golangci-lint fmt` for code formatting (run `make format`), or `gofmt -w` if unavailable
-- Use `tflog.Debug(ctx, ...)` for logging in resources
-- Prefer Framework over SDKv2 for new resources
-- Unit test files use `*_unit_test.go` naming with `//go:build unit` tag
-- Keep this `AGENTS.md` synchronized with the repository: update it when a change contradicts its guidance, and correct any factual inaccuracies you discover while working.
-
-## Go Idioms
-
-**Sets (Go 1.23+):**
-Use `github.com/hashicorp/go-set/v3` for set operations:
-
-```go
-import (
-    "github.com/hashicorp/go-set/v3"
-)
-
-// Create a set
-regionSet := set.New[string](len(endpoints))
-for _, endpoint := range endpoints {
-    regionSet.Insert(endpoint.Region)
-}
-
-// Extract elements as a slice
-regions := regionSet.Slice()
-```
+If guidance is or becomes stale, report the evidence and propose a correction. Edit this file only with explicit user approval.
