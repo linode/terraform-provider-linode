@@ -8,9 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 )
 
 func newConfigUpdateTestServer(t *testing.T, putBodies *[]map[string]any) *httptest.Server {
@@ -20,7 +21,7 @@ func newConfigUpdateTestServer(t *testing.T, putBodies *[]map[string]any) *httpt
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/v4/linode/instances/123/configs":
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/linode/instances/123/configs"):
 			_, _ = io.WriteString(w, `{"data": [{
 				"id": 456,
 				"label": "My Config",
@@ -37,7 +38,7 @@ func newConfigUpdateTestServer(t *testing.T, putBodies *[]map[string]any) *httpt
 				},
 				"interfaces": []
 			}], "page": 1, "pages": 1, "results": 1}`)
-		case r.Method == http.MethodPut && r.URL.Path == "/v4/linode/instances/123/configs/456":
+		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/linode/instances/123/configs/456"):
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("failed to decode config update body: %v", err)
