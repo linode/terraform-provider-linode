@@ -90,16 +90,15 @@ var frameworkResourceSchema = schema.Schema{
 	},
 	Attributes: map[string]schema.Attribute{
 		"id": schema.StringAttribute{
-			Description: "The unique ID of this Object Storage key.",
+			Description: "The unique ID of this Firewall.",
 			Computed:    true,
 			PlanModifiers: []planmodifier.String{
 				stringplanmodifier.UseStateForUnknown(),
 			},
 		},
 		"label": schema.StringAttribute{
-			Description: "The label for the Firewall. For display purposes only." +
-				" If no label is provided, a default will be assigned.",
-			Required: true,
+			Description: "The label for the Firewall. For display purposes only.",
+			Required:    true,
 			Validators: []validator.String{
 				stringvalidator.LengthBetween(3, 32),
 			},
