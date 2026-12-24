@@ -6,11 +6,12 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
@@ -72,6 +73,11 @@ func (r *Resource) Create(
 	createOpts := linodego.VPCSubnetCreateOptions{
 		Label: data.Label.ValueString(),
 		IPv4:  data.IPv4.ValueString(),
+	}
+
+	// An omitted or null natgateway_id creates the subnet without a NAT Gateway.
+	if natGatewayID := natGatewayIDFromModel(data.NATGatewayID, &resp.Diagnostics); natGatewayID != nil {
+		createOpts.NATGateway = &linodego.VPCSubnetCreateOptionsNATGateway{ID: &natGatewayID}
 	}
 
 	if !data.IPv6.IsNull() {
@@ -208,10 +214,16 @@ func (r *Resource) Update(
 	ctx = resourcePopulateLogAttributes(ctx, state)
 
 	var updateOpts linodego.VPCSubnetUpdateOptions
-	shouldUpdate := false
+	shouldUpdate := !state.Label.Equal(plan.Label)
+
+	if !state.NATGatewayID.Equal(plan.NATGatewayID) {
+		// An omitted or null natgateway_id unassigns the NAT Gateway.
+		updateOpts.NATGateway = natGatewayUpdateOptions(plan.NATGatewayID, &resp.Diagnostics)
+		shouldUpdate = true
+	}
 
 	if !state.Label.Equal(plan.Label) {
-		updateOpts.Label = plan.Label.ValueString()
+		updateOpts.Label = plan.Label.ValueStringPointer()
 		shouldUpdate = true
 	}
 
@@ -325,6 +337,27 @@ func (r *Resource) Delete(
 		)
 		return
 	}
+}
+
+// natGatewayIDFromModel returns the NAT Gateway ID from natgateway_id,
+// or nil if the value is null or unknown.
+func natGatewayIDFromModel(value types.Int64, diags *diag.Diagnostics) *int {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+
+	id := helper.FrameworkSafeInt64ToInt(value.ValueInt64(), diags)
+	return &id
+}
+
+// natGatewayUpdateOptions builds the update payload for natgateway_id.
+// A nil ID is sent as null, which unassigns the NAT Gateway.
+func natGatewayUpdateOptions(
+	value types.Int64,
+	diags *diag.Diagnostics,
+) *linodego.VPCSubnetUpdateOptionsNATGateway {
+	id := natGatewayIDFromModel(value, diags)
+	return &linodego.VPCSubnetUpdateOptionsNATGateway{ID: &id}
 }
 
 func resourcePopulateLogAttributes(ctx context.Context, data ResourceModel) context.Context {

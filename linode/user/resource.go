@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 )
 
@@ -119,6 +119,9 @@ func readResource(ctx context.Context, d *schema.ResourceData, meta any) diag.Di
 	d.Set("user_type", user.UserType)
 	d.Set("ssh_keys", user.SSHKeys)
 	d.Set("tfa_enabled", user.TFAEnabled)
+	if err := d.Set("tfa_enforced", user.TFAEnforced); err != nil {
+		return diag.Errorf("failed to set user tfa_enforced: %s", err)
+	}
 	return nil
 }
 

@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	k8scondition "github.com/linode/linodego/k8s/pkg/condition"
-	"github.com/linode/linodego/v2"
+	"github.com/linode/linodego/v3"
 	"github.com/linode/terraform-provider-linode/v4/linode/helper"
 	linodediffs "github.com/linode/terraform-provider-linode/v4/linode/helper/customdiffs"
 	"github.com/linode/terraform-provider-linode/v4/linode/lkenodepool"
@@ -333,6 +333,10 @@ func updateResource(ctx context.Context, d *schema.ResourceData, meta any) diag.
 		expandedControlPlane, diags := expandControlPlaneOptions(controlPlane[0].(map[string]any))
 		if diags.HasError() {
 			return diags
+		}
+
+		if expandedControlPlane.ACL != nil && helper.SDKv2UnwrapOptionalConfigAttr[string](ctx, d, "control_plane.0.acl.0.revision_id") == nil {
+			expandedControlPlane.ACL.RevisionID = ""
 		}
 
 		updateOpts.ControlPlane = &expandedControlPlane
