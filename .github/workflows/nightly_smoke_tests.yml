@@ -30,7 +30,7 @@ jobs:
           go-version: '1.x'
 
       - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           install-only: true
 
